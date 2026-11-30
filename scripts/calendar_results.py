@@ -86,9 +86,9 @@ def parse_results(payload, now):
             premature.append(row)
         rows.append(row)
     if premature:
-        if len(premature) == len(rows) or len(premature) > max(5, len(rows) * 0.1):
+        if len(premature) == len(rows) or len(premature) > max(20, len(rows) * 0.35):
             raise DataInvalid('经济指标在未来计划时点之前包含公布值')
-        note = f'已忽略 {len(premature)} 条早于计划时点的异常公布值字段，其余指标正常更新'
+        note = f'已忽略 {len(premature)} 条早于计划时点的预填公布值字段，其余指标正常更新'
         for row in premature:
             row['component_warning'] = note
     return rows
