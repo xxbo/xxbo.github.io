@@ -33,7 +33,10 @@ function buildCoreSnapshot(data) {
     if (keepCover && Array.isArray(n.images) && n.images.length) copy.images = [n.images[0]];
     return copy;
   };
-  const news = (data.news || []).filter(n => n && (n.kind === 'headline' || n.featured || n.leisure || (n.kind === 'flash' && Date.parse(n.published_at || '') > now - 12 * 3600000))).slice(0, 220).map(n => slimArticle(n, true));
+  const headlines = (data.news || []).filter(n => n && (n.kind === 'headline' || n.featured || n.leisure)).slice(0, 210).map(n => slimArticle(n, true));
+  const flashes = (data.news || []).filter(n => n && n.kind === 'flash' && Date.parse(n.published_at || '') > now - 36 * 3600000).slice(0, 36).map(n => slimArticle(n, false));
+  const seenIds = new Set(headlines.map(n => n.id));
+  const news = [...headlines, ...flashes.filter(n => !seenIds.has(n.id))];
   const events = (data.events || []).filter(e => e && e.active !== false).slice(0, 100).map(e => ({
     id: e.id, title: e.title, first_seen: e.first_seen, last_activity: e.last_activity, active: e.active,
     sources: e.sources, aliases: e.aliases,

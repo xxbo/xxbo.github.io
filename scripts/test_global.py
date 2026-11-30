@@ -8,8 +8,11 @@ NOW='2026-10-21T02:00:00+00:00'
 XML=b'''<feed xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices"><entry><m:properties><d:NEW_DATE>2026-10-19T00:00:00</d:NEW_DATE><d:BC_2YEAR>4.20</d:BC_2YEAR><d:BC_10YEAR>5.10</d:BC_10YEAR></m:properties></entry><entry><m:properties><d:NEW_DATE>2026-10-20T00:00:00</d:NEW_DATE><d:BC_2YEAR>4.22</d:BC_2YEAR><d:BC_10YEAR>5.15</d:BC_10YEAR></m:properties></entry></feed>'''
 class GlobalTests(unittest.TestCase):
  def test_catalog(self):
-  self.assertEqual(len(NAMES),22);self.assertEqual(len(INSTRUMENTS),16)
+  self.assertEqual(len(NAMES),25);self.assertEqual(len(INSTRUMENTS),19)
   self.assertEqual(INSTRUMENTS['fxUSDCNY']['unit'],'人民币/美元')
+  self.assertEqual(INSTRUMENTS['fxUSDCNH']['unit'],'离岸人民币/美元')
+  self.assertEqual(INSTRUMENTS['volVIX']['symbol'],'^VIX')
+  self.assertEqual(INSTRUMENTS['cryptoBTC']['symbol'],'BTC-USD')
   self.assertEqual(INSTRUMENTS['goldUS']['asset_class'],'commodities')
   self.assertIn('同源',quote_candidates('jpN225',None,NOW)[1][0]);self.assertEqual(len(history_candidates('jpN225',None)),2)
  def test_quote_symbol_time_and_precision_metadata(self):

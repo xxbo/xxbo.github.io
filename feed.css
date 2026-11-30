@@ -941,3 +941,247 @@ body.feed-home:not(.detail-mode) .content > :not(.intro):not(#home-feed):not(foo
     gap: 10px;
   }
 }
+
+/* ==========================================================================
+   Waterfall Philosophy Enhancements: Toolbar Pulse, Wire Micro-Bundles,
+   Watchlist Movers & Multi-Source Event Progression Trail
+   ========================================================================== */
+.feed-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.feed-mini-pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+}
+
+.feed-mini-pulse.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.feed-mini-pulse a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.feed-mini-pulse a span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.feed-mini-pulse a b {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.feed-mini-pulse a:hover span {
+  color: var(--ink);
+}
+
+.feed-new-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+
+.feed-new-pill:hover {
+  opacity: 0.92;
+}
+
+/* Flash Wire Micro-Bundle Card (4 compact dispatches per card) */
+.feed-wire-card {
+  cursor: default;
+  padding: 16px 20px;
+  background: linear-gradient(180deg, var(--paper) 0%, var(--bg) 160%);
+}
+
+.feed-type--wire {
+  color: var(--warning);
+}
+
+.feed-wire-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.feed-wire-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius-sm);
+  border-top: 1px dashed var(--line);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.feed-wire-row:first-child {
+  border-top: 0;
+  padding-top: 3px;
+}
+
+.feed-wire-row:last-child {
+  padding-bottom: 2px;
+}
+
+.feed-wire-row:hover {
+  background: var(--surface-soft);
+}
+
+.feed-wire-row time {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-wire-title {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.feed-wire-row:hover .feed-wire-title {
+  color: var(--accent);
+}
+
+.feed-wire-row.read .feed-wire-title {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Watchlist Significant Mover Card */
+.feed-mover-card {
+  cursor: default;
+  padding: 16px 20px;
+}
+
+.feed-mover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.feed-mover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+
+.feed-mover-item:hover {
+  border-color: var(--accent);
+  background: var(--paper);
+}
+
+.feed-mover-meta strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.feed-mover-meta small {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.feed-mover-val {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-mover-val b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.feed-mover-val span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Multi-Source Resonance Badge & 2-Line Event Progression Trail */
+.feed-resonance {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.feed-event-trail {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 8px 11px;
+  border-left: 2px solid var(--line-strong);
+  background: var(--surface-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.feed-event-trail li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  min-width: 0;
+}
+
+.feed-event-trail li span {
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.feed-event-trail li b {
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .feed-mini-pulse {
+    display: none;
+  }
+}
+

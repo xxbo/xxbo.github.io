@@ -89,9 +89,17 @@ async function check(snapshot){
   for(const handler of listeners.click||[])handler({button:0,target:{closest:s=>s==='[data-reading-action]'?feedback:null}});
   assert.equal(Object.values(JSON.parse(storage.get('current:readingProfile')).feedback)[0].value,-1);
   vm.runInContext("location.hash='#/preferences';renderRoute(false)",context);assert(element('#detail-page').innerHTML.includes('少看这类'));assert(element('#detail-page').innerHTML.includes('data-workspace-export'));
-  vm.runInContext('importWorkspaceText(JSON.stringify({format:"guanchao-workspace-v1",watch:["sh000001"],questions:[{id:"q-imp",title:"Imported question"}]}))',context);
+  vm.runInContext('importWorkspaceText(JSON.stringify({format:"guanchao-workspace-v1",watch:["sh000001"],customWatch:["sh600519","usNVDA"],layout:{theme:"night",density:"compact",readerFont:19,sidebarCollapsed:true},questions:[{id:"q-imp",title:"Imported question"}]}))',context);
   assert.deepEqual(JSON.parse(storage.get('current:watch')),['sh000001']);
+  assert.deepEqual(JSON.parse(storage.get('current:customWatch')),['sh600519','usNVDA']);
+  assert.equal(JSON.parse(storage.get('current:layout')).sidebarCollapsed,true);
+  vm.runInContext('toggleSidebar()',context);
+  assert.equal(JSON.parse(storage.get('current:layout')).sidebarCollapsed,false);
   assert.equal(JSON.parse(storage.get('current:research'))[0].id,'q-imp');
+  if(snapshot.news?.some(n=>n.kind==='flash')){
+   context.location.hash='#/overview';vm.runInContext("feedFilter='wire';renderHomeFeed();feedFilter='all';renderHomeFeed()",context);
+   assert(element('#home-feed').innerHTML.includes('feed-wire-card'));
+  }
   const clear={dataset:{readingClear:'all'}};
   for(const handler of listeners.click||[])handler({button:0,target:{closest:s=>s==='[data-reading-clear]'?clear:null}});
   const reset=JSON.parse(storage.get('current:readingProfile'));assert.equal(reset.reads.length,0);assert.equal(Object.keys(reset.feedback).length,0);assert.equal(reset.learning,false);

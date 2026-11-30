@@ -49,7 +49,8 @@ const Desk=(()=>{
  function cleanWorkspaceBackup(payload,{readingClean,topicValid}={}){
   if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new Error('备份格式无效：需要 JSON 对象');
   const out={};
-  if(Array.isArray(payload.watch))out.watch=[...new Set(payload.watch.filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{2,24}$/.test(x)))].slice(0,22);
+  if(Array.isArray(payload.watch))out.watch=[...new Set(payload.watch.filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{2,24}$/.test(x)))].slice(0,25);
+  if(Array.isArray(payload.customWatch))out.customWatch=[...new Set(payload.customWatch.filter(x=>typeof x==='string'&&/^(sh|sz|bj|hk|us)[a-zA-Z0-9.]{1,10}$/i.test(x)))].slice(0,20);
   if(Array.isArray(payload.followedTopics))out.followedTopics=[...new Set(payload.followedTopics.filter(x=>typeof x==='string'&&(!topicValid||topicValid(x))))];
   if(payload.saved&&typeof payload.saved==='object'&&!Array.isArray(payload.saved)){
    out.saved=Object.fromEntries(Object.entries(payload.saved).filter(([k,v])=>k.length<180&&v&&typeof v==='object'&&typeof v.id==='string'&&typeof v.title==='string').slice(0,500).map(([k,v])=>[k,{...v,id:v.id.slice(0,180),title:String(v.title).slice(0,300)}]));
@@ -68,7 +69,7 @@ const Desk=(()=>{
   }
   if(payload.readingProfile&&typeof payload.readingProfile==='object'&&readingClean)out.readingProfile=readingClean(payload.readingProfile);
   if(payload.layout&&typeof payload.layout==='object'){
-   out.layout={theme:['clear','paper','blue','night'].includes(payload.layout.theme)?payload.layout.theme:'clear',density:payload.layout.density==='compact'?'compact':'comfortable',readerFont:[16,17,18,19,20,21,22].includes(payload.layout.readerFont)?payload.layout.readerFont:18};
+   out.layout={theme:['clear','paper','blue','night'].includes(payload.layout.theme)?payload.layout.theme:'clear',density:payload.layout.density==='compact'?'compact':'comfortable',readerFont:[16,17,18,19,20,21,22].includes(payload.layout.readerFont)?payload.layout.readerFont:18,sidebarCollapsed:!!payload.layout.sidebarCollapsed};
   }
   if(payload.deskPreferences&&typeof payload.deskPreferences==='object'){
    out.deskPreferences={mode:['quick','full','research'].includes(payload.deskPreferences.mode)?payload.deskPreferences.mode:'quick',compare:['visit','day','week'].includes(payload.deskPreferences.compare)?payload.deskPreferences.compare:'visit'};

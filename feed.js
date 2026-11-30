@@ -15,19 +15,32 @@ const HomeFeed=(()=>{
    const articles=reports.filter(n=>n.kind==='headline'||n.featured).sort((a,b)=>time(b.published_at)-time(a.published_at));
    if(!articles.length)continue;
    const article=articles[0],groups=new Set(reports.map(n=>title(n.title))),multiple=groups.size>1||(event.changes||[]).some(c=>c.type==='content_updated');
+   const sourceCount=new Set(reports.map(n=>n.source).filter(Boolean)).size;
+   const ageHours=Math.max(0,(now-time(article.published_at))/3600000);
+   const resonance=sourceCount>=3&&ageHours<=18?sourceCount:0;
    reports.forEach(n=>linked.add(n.id));
-   pool.push({key:'story:'+event.id,type:multiple?'event':'news',article,event,at:article.published_at});
+   pool.push({key:'story:'+event.id,type:multiple?'event':'news',article,event,at:article.published_at,resonance});
   }
-  for(const n of news.values())if(!linked.has(n.id)&&recent(n)&&(n.kind==='headline'||n.featured))pool.push({key:'news:'+n.id,type:'news',article:n,at:n.published_at});
-  // A few recent wire items supplement reported stories without filling the feed with alerts.
-  for(const n of [...news.values()].filter(n=>n.kind==='flash'&&recent(n)&&time(n.published_at)>now-12*3600000).sort((a,b)=>time(b.published_at)-time(a.published_at)).slice(0,2))pool.push({key:'news:'+n.id,type:'news',article:n,at:n.published_at});
+  for(const n of news.values())if(!linked.has(n.id)&&recent(n)&&(n.kind==='headline'||n.featured))pool.push({key:'news:'+n.id,type:'news',article:n,at:n.published_at,resonance:0});
   pool.sort((a,b)=>time(b.at)-time(a.at)||a.key.localeCompare(b.key));
   const ids=new Set(),titles=new Set(),urls=new Set();
-  const unique=pool.filter(item=>{const n=item.article,t=title(n.title),u=url(n.url);if(ids.has(n.id)||titles.has(t)||(u&&urls.has(u)))return false;ids.add(n.id);titles.add(t);if(u)urls.add(u);return true;});
-  const reported=unique.filter(i=>i.article.kind!=='flash'),wires=unique.filter(i=>i.article.kind==='flash');
-  if(!reported.length)return unique;
-  wires.forEach((item,i)=>reported.splice(Math.min(2+i*5,reported.length),0,item));
-  return reported;
+  return pool.filter(item=>{const n=item.article,t=title(n.title),u=url(n.url);if(ids.has(n.id)||titles.has(t)||(u&&urls.has(u)))return false;ids.add(n.id);titles.add(t);if(u)urls.add(u);return true;});
+ }
+ function wires(data,now=Date.now(),excludeTitles=new Set(),excludeUrls=new Set()){
+  const seenT=new Set(excludeTitles),seenU=new Set(excludeUrls),rows=[];
+  const raw=[...(data.news||[])].filter(n=>n?.kind==='flash'&&n.title&&time(n.published_at)>now-36*3600000&&time(n.published_at)<=now+5*60000).sort((a,b)=>time(b.published_at)-time(a.published_at));
+  for(const n of raw){
+   const t=title(n.title),u=url(n.url);
+   if(seenT.has(t)||(u&&seenU.has(u)))continue;
+   seenT.add(t);if(u)seenU.add(u);rows.push(n);
+   if(rows.length>=36)break;
+  }
+  const bundles=[];
+  for(let i=0;i<rows.length;i+=4){
+   const chunk=rows.slice(i,i+4);
+   bundles.push({key:'wire:'+chunk[0].id,type:'wire',articles:chunk,at:chunk[0].published_at});
+  }
+  return bundles;
  }
  function calendar(data,now=Date.now()){
   const important=/CPI|PPI|GDP|PMI|PCE|非农|失业|就业|利率|议息|消费|零售|工业增加|央行|通胀|国内生产|国民经济|采购经理/i;
@@ -37,16 +50,42 @@ const HomeFeed=(()=>{
   const future=rows.filter(e=>!hasValue(e.actual)&&(e.scheduled_at?time(e.scheduled_at)>=now:(e.end_date||e.source_date||e.date)>=new Date(now).toLocaleDateString('sv-SE',{timeZone:e.source_timezone||'America/New_York'}))).sort((a,b)=>time(a.scheduled_at||a.date)-time(b.scheduled_at||b.date)||score(b)-score(a));
   return {released:released.slice(0,2),future:future.slice(0,1)};
  }
- function compose(data,{now=Date.now(),watch=[]}={}){
-  const news=stories(data,now),cal=calendar(data,now),markets=data.markets||[];
-  const seen=new Set(news.flatMap(i=>[url(i.article.url),title(i.article.title)])),leisure=[];
+ function orderForWaterfall(list){
+  const resonant=list.filter(i=>i.resonance>=3).sort((a,b)=>b.resonance-a.resonance||time(b.at)-time(a.at)).slice(0,3);
+  const resonantKeys=new Set(resonant.map(i=>i.key));
+  const rest=list.filter(i=>!resonantKeys.has(i.key));
+  // Gentle anti-clustering: avoid 3+ consecutive cards from the exact same outlet when peers are close in time.
+  const balanced=[];
+  while(rest.length){
+   const last1=balanced.at(-1)?.article?.source,last2=balanced.at(-2)?.article?.source;
+   let pickIdx=0;
+   if(last1&&last1===last2){
+    const alt=rest.findIndex((x,idx)=>idx<8&&x.article?.source!==last1&&time(rest[0].at)-time(x.at)<3*3600000);
+    if(alt>0)pickIdx=alt;
+   }
+   balanced.push(rest.splice(pickIdx,1)[0]);
+  }
+  return [...resonant,...balanced];
+ }
+ function compose(data,{now=Date.now(),watch=[],customQuotes=[]}={}){
+  const rawStories=stories(data,now),news=orderForWaterfall(rawStories),cal=calendar(data,now),markets=data.markets||[];
+  const storyTitles=new Set(news.map(i=>title(i.article.title))),storyUrls=new Set(news.map(i=>url(i.article.url)).filter(Boolean));
+  const wireBundles=wires(data,now,storyTitles,storyUrls);
+  const seen=new Set([...storyTitles,...storyUrls]),leisure=[];
   const pool=(data.news||[]).filter(n=>n.leisure&&chinese(n)&&time(n.published_at)>now-30*86400000&&time(n.published_at)<=now+5*60000).sort((a,b)=>time(b.published_at)-time(a.published_at)),sources=[...new Set(pool.map(n=>n.source))];
   while(pool.length){for(const source of sources){const index=pool.findIndex(n=>n.source===source);if(index<0)continue;const n=pool.splice(index,1)[0],u=url(n.url),t=title(n.title);if(seen.has(u)||seen.has(t))continue;seen.add(u);seen.add(t);leisure.push({key:'leisure:'+n.id,type:'leisure',article:n,at:n.published_at});}}
   const technical=watch.map(id=>markets.find(m=>m.id===id)).filter(m=>m&&m.asset_class!=='rates'&&m.history?.length>=35).slice(0,2);
+  const watchedPool=[...watch.map(id=>markets.find(m=>m.id===id)).filter(Boolean),...(customQuotes||[])];
+  const seenMover=new Set();
+  const movers=watchedPool.filter(m=>{if(!m||seenMover.has(m.id)||m.asset_class==='rates'||!Number.isFinite(m.change_pct)||Math.abs(m.change_pct)<2.2)return false;seenMover.add(m.id);return true;}).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct)).slice(0,4);
   const items=[{key:'market:overview',type:'market',region:'selected'}];
   const inserts=[...cal.released.map(row=>({key:'calendar:'+row.id,type:'calendar',row})),...cal.future.map(row=>({key:'calendar:'+row.id,type:'calendar',row}))];
-  news.slice(0,72).forEach((item,i)=>{
+  const wireQueue=[...wireBundles];
+  news.slice(0,96).forEach((item,i)=>{
    items.push(item);
+   if(i===1&&wireQueue.length)items.push(wireQueue.shift());
+   else if(i>1&&(i-1)%5===0&&wireQueue.length)items.push(wireQueue.shift());
+   if(i===2&&movers.length)items.push({key:'market:movers',type:'mover',rows:movers});
    if(i>=4&&(i-4)%6===0&&leisure.length)items.push(leisure.shift());
    if(i===1&&inserts[0])items.push(inserts[0]);
    if(i===3&&technical[0])items.push({key:'technical:'+technical[0].id,type:'technical',market:technical[0]});
@@ -56,10 +95,17 @@ const HomeFeed=(()=>{
    if(i===13&&technical[1])items.push({key:'technical:'+technical[1].id,type:'technical',market:technical[1]});
   });
   for(const item of [...inserts,...technical.map(m=>({key:'technical:'+m.id,type:'technical',market:m}))])if(!items.some(x=>x.key===item.key))items.push(item);
-  items.push(...leisure);
+  if(!news.length&&wireQueue.length)items.push(...wireQueue.splice(0,3));
+  for(const w of wireQueue)items.push({...w,wireOverflow:news.length>0});
+  const hasPrimaryContent=news.length>0||wireBundles.length>0;
+  leisure.forEach((l,idx)=>items.push({...l,leisureOverflow:hasPrimaryContent||idx>=6}));
   return items;
  }
- function select(items,filter,category='all'){const selected=items.filter(i=>filter==='all'||filter==='market'&&['market','technical'].includes(i.type)||i.type===filter);return filter==='leisure'&&category!=='all'?selected.filter(i=>category==='other'?!['电竞','游戏','影视','音乐','动漫'].includes(i.article?.category):i.article?.category===category):selected;}
- return {stories,calendar,compose,select,title,url};
+ function select(items,filter,category='all'){
+  if(filter==='all')return items.filter(i=>!i.leisureOverflow&&!i.wireOverflow);
+  const selected=items.filter(i=>filter==='market'?['market','technical','mover'].includes(i.type):i.type===filter);
+  return filter==='leisure'&&category!=='all'?selected.filter(i=>category==='other'?!['电竞','游戏','影视','音乐','动漫'].includes(i.article?.category):i.article?.category===category):selected;
+ }
+ return {stories,wires,calendar,compose,select,title,url};
 })();
 if(typeof module!=='undefined')module.exports=HomeFeed;

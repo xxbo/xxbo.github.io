@@ -31,6 +31,7 @@ function exportWorkspacePayload(){
   format:'guanchao-workspace-v1',
   exported_at:new Date().toISOString(),
   watch:state.watch||[],
+  customWatch:state.customWatch||[],
   followedTopics:state.followedTopics||[],
   saved:state.saved||{},
   read:state.read||{},
@@ -47,6 +48,7 @@ function importWorkspaceText(rawText){
  const cleaned=Desk.cleanWorkspaceBackup(JSON.parse(rawText),{readingClean:r=>Reading.clean(r),topicValid:id=>!!Topics.byId(id)});
  const keys=Object.keys(cleaned);
  if(cleaned.watch){state.watch=cleaned.watch;persist('watch',state.watch);}
+ if(cleaned.customWatch){state.customWatch=cleaned.customWatch;persist('customWatch',state.customWatch);if(typeof refreshCustomWatch==='function')refreshCustomWatch();}
  if(cleaned.followedTopics?.length){state.followedTopics=cleaned.followedTopics;persist('followedTopics',state.followedTopics);}
  if(cleaned.saved){state.saved={...state.saved,...cleaned.saved};persist('saved',state.saved);}
  if(cleaned.read){state.read={...state.read,...cleaned.read};persist('read',state.read);}

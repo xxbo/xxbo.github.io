@@ -20,5 +20,13 @@ class RSSReaderTests(unittest.TestCase):
         self.assertFalse(data['reader_truncated'])
         self.assertEqual(len(data['summary']), 180)
 
+    def test_rdf_rss1_dc_date_and_auto_classify(self):
+        rdf_xml = '''<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"><item><title>OpenAI 发布新一代大模型</title><link>https://www.dw.com/zh/a-1</link><description>AI 进展摘要</description><dc:date>2026-11-29T18:32:00Z</dc:date></item></rdf:RDF>'''.encode('utf-8')
+        with patch('update_data.request', return_value=rdf_xml):
+            row = publisher_feed('https://rss.dw.com/xml/rss-chi-all', '德国之声中文', 5, '全球', auto_classify=True)[0]
+        self.assertEqual(row['category'], '科技')
+        self.assertEqual(row['published_at'], '2026-11-29T18:32:00+00:00')
+        self.assertEqual(row['source'], '德国之声中文')
+
 if __name__ == '__main__':
     unittest.main()

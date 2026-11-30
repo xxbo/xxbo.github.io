@@ -1,6 +1,6 @@
 'use strict';
 const GlobalMarkets=(()=>{
- const groups=[{id:'stocks',name:'全球股指',description:'各地最近交易时段 · 点位不可直接横向比较'},{id:'fx',name:'汇率与美元',description:'注意报价方向 · 数据商报价不是银行兑换价'},{id:'commodities',name:'黄金与原油',description:'近月期货 · 与现货区分，合约滚动可能产生跳变'},{id:'rates',name:'美债收益率',description:'美国财政部官方日度观测 · 变化单位 bp'}];
+ const groups=[{id:'stocks',name:'全球股指与波动率',description:'各地最近交易时段与 VIX 隐含波动率 · 点位不可横向比较'},{id:'fx',name:'汇率与美元',description:'在岸/离岸人民币与主要汇率 · 注意报价方向'},{id:'commodities',name:'大宗商品与数字资产',description:'黄金原油期货及 7×24 数字资产流动性参考'},{id:'rates',name:'美债收益率',description:'美国财政部官方日度观测 · 变化单位 bp'}];
  function asset(m){return m.asset_class||'stocks';}
  function number(m,value=m.price){return Number.isFinite(value)?value.toLocaleString('en-US',{minimumFractionDigits:m.precision??(asset(m)==='fx'&&m.unit!=='点'?4:2),maximumFractionDigits:m.precision??(asset(m)==='fx'&&m.unit!=='点'?4:2)}):'—';}
  function delta(m){if(asset(m)==='rates')return Number.isFinite(m.change)?(m.change>0?'+':'')+(m.change*100).toFixed(1)+' bp':'—';return Number.isFinite(m.change_pct)?(m.change_pct>0?'+':'')+m.change_pct.toFixed(2)+'%':'—';}

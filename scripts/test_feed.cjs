@@ -23,3 +23,28 @@ const cnOnly=F.select(F.compose({news:[...wide,article('en','An English article'
 const fiveTopics=['电竞','游戏','影视','音乐','动漫'];
 const themed=F.compose({news:fiveTopics.map((category,i)=>article('topic'+i,'中文兴趣主题'+i,'2026-10-26T03:00:00Z',{leisure:true,source:'主题源'+i,category}))},{now});
 for(const topic of fiveTopics){const rows=F.select(themed,'leisure',topic);assert.equal(rows.length,1);assert.equal(rows[0].article.category,topic);}assert.equal(F.select(themed,'leisure','other').length,0);assert.equal(F.select(themed,'leisure').length,5);
+
+// Flash wire micro-bundles, multi-source resonance, custom movers, and leisure overflow guard
+const flashes=Array.from({length:9},(_,i)=>article('fl'+i,'即时电报测试'+i,'2026-10-26T03:30:00Z',{kind:'flash',source:'东方财富快讯'}));
+const resA=article('ra','全球央行联合声明','2026-10-26T01:30:00Z',{source:'BBC中文'}),resB=article('rb','后续：全球央行公布利率路径','2026-10-26T01:40:00Z',{source:'FT中文'}),resC=article('rc','解析：全球央行路径影响','2026-10-26T01:50:00Z',{source:'联合早报'});
+const waterfall=F.compose({
+ news:[...many,...flashes,...wide,resA,resB,resC],
+ events:[{id:'ev-res',active:true,articles:[resA,resB,resC]}],
+ markets:[{id:'sh000001',name:'上证指数',price:3300,change_pct:0.5}],
+ calendar:[]
+},{now,watch:['sh000001'],customQuotes:[{id:'usNVDA',name:'英伟达',symbol:'NVDA',region:'美股',price:142.5,change_pct:3.6,custom:true},{id:'sh600519',name:'贵州茅台',symbol:'600519',region:'A股',price:1550,change_pct:0.8,custom:true}]});
+assert.equal(waterfall[1].key,'story:ev-res','multi-source resonant event floats to lead story slot right after market overview');
+assert.equal(waterfall[1].resonance,3);
+const wireCards=F.select(waterfall,'wire');
+assert.equal(wireCards.length,3,'9 flash items bundle into 3 compact wire cards (4+4+1)');
+assert.equal(wireCards[0].articles.length,4);
+const moverCards=waterfall.filter(i=>i.type==='mover');
+assert.equal(moverCards.length,1,'watched custom stock moving >= 2.2% surfaces mover card');
+assert.equal(moverCards[0].rows.length,1);
+assert.equal(moverCards[0].rows[0].id,'usNVDA');
+const allStream=F.select(waterfall,'all');
+assert(allStream.some(i=>i.type==='wire'),'all stream interleaves flash wire micro-bundles');
+assert(!allStream.slice(-5).every(i=>i.type==='leisure'),'leisure overflow does not dump at bottom of all stream');
+assert.equal(F.select(waterfall,'leisure').length,45,'all 45 leisure items remain accessible under leisure tab');
+console.log('Waterfall enhancements passed: flash wire micro-bundles, multi-source resonance, custom movers and clean all-stream tail.');
+

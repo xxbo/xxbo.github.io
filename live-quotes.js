@@ -70,6 +70,79 @@ const LiveQuotes=(()=>{
   return next;
  }
  function active(now=Date.now()){const d=new Date(now+8*3600000),minute=d.getUTCHours()*60+d.getUTCMinutes();return ![0,6].includes(d.getUTCDay())&&minute>=565&&minute<=935;}
- return {codes,providers,parse,valid,fresh,target,refresh,apply,active};
+ function normalizeSymbol(raw){
+  const s=String(raw||'').trim();if(!s)return null;
+  const lower=s.toLowerCase();
+  if(/^(sh|sz|bj)\d{6}$/.test(lower))return lower;
+  if(/^hk\d{5}$/.test(lower))return lower;
+  if(/^us[a-z][a-z0-9.]{0,9}$/i.test(s))return 'us'+s.slice(2).toUpperCase();
+  if(/^\d{6}\.(ss|sh)$/i.test(s))return 'sh'+s.slice(0,6);
+  if(/^\d{6}\.sz$/i.test(s))return 'sz'+s.slice(0,6);
+  if(/^\d{1,5}\.hk$/i.test(s))return 'hk'+s.split('.')[0].padStart(5,'0');
+  if(/^\d{6}$/.test(s))return /^[569]/.test(s)?'sh'+s:/^[48]/.test(s)?'bj'+s:'sz'+s;
+  if(/^\d{5}$/.test(s))return 'hk'+s;
+  if(/^[a-z][a-z0-9.]{0,7}$/i.test(s))return 'us'+s.toUpperCase();
+  return null;
+ }
+ function parseCustom(code,payload){
+  const f=String(payload||'').split('~');
+  if(f.length<34||!f[1])throw Error('未识别该证券代码或暂无行情');
+  const price=number(f[3]),change=number(f[31]),change_pct=number(f[32]);
+  if(price===null||price<=0)throw Error('该代码当前无有效成交价');
+  const isHK=code.startsWith('hk'),isUS=code.startsWith('us');
+  const region=isHK?'港股':isUS?'美股':'A股';
+  const unit=isHK?'港元':isUS?'美元':'元';
+  const rawTime=String(f[30]||'').trim();
+  let quote_at=clock(rawTime);
+  if(!quote_at&&isUS&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(rawTime)){
+   const guess=rawTime.replace(' ','T')+'-05:00';if(Number.isFinite(Date.parse(guess)))quote_at=new Date(Date.parse(guess)).toISOString();
+  }
+  return {
+   id:code,symbol:f[2]||code.slice(2),name:String(f[1]).trim(),region,unit,precision:price<10?3:2,
+   price,change,change_pct,quote_time:rawTime,quote_at,quote_timezone:isUS?'America/New_York':'Asia/Shanghai',
+   source:'腾讯财经直连',source_url:'https://gu.qq.com/'+code,custom:true,status:'ok',quote_status:'ok'
+  };
+ }
+ async function fetchCustom(rawCodes,transport=browserTransport){
+  const normalized=[...new Set((rawCodes||[]).map(normalizeSymbol).filter(Boolean))].slice(0,20);
+  if(!normalized.length)return [];
+  const data=await transport(0,normalized);
+  const rows=[];
+  for(const code of normalized){
+   try{rows.push(parseCustom(code,data?.[code]));}catch{}
+  }
+  return rows;
+ }
+ function parseWire(payload,now=Date.now()){
+  const list=payload?.data?.fastNewsList;
+  if(!Array.isArray(list))throw Error('实时快讯列表格式无效');
+  const cleanTxt=v=>String(v||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
+  const fetched=new Date(now).toISOString(),rows=[];
+  for(const item of list){
+   const code=String(item?.code||'').trim(),title=cleanTxt(item?.title),summary=cleanTxt(item?.summary).slice(0,180);
+   const showTime=String(item?.showTime||'').trim();
+   if(!code||!title||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(showTime))continue;
+   const published_at=showTime.replace(' ','T')+'+08:00',stamp=Date.parse(published_at);
+   if(!Number.isFinite(stamp)||stamp>now+10*60000||now-stamp>7*86400000)continue;
+   rows.push({
+    id:'em:'+code,title,summary,url:'https://finance.eastmoney.com/a/'+code+'.html',
+    source:'东方财富快讯',category:'金融',published_at,fetched_at:fetched,
+    kind:'flash',selection:'实时电报直连',source_type:'wire',content_type:summary?'excerpt':'title',live_wire:true
+   });
+  }
+  return rows;
+ }
+ async function fetchWire(now=Date.now(),fetcher=typeof fetch==='function'?fetch:null){
+  if(!fetcher)return [];
+  const controller=typeof AbortController!=='undefined'?new AbortController():null;
+  const timer=controller?setTimeout(()=>controller.abort(),6000):null;
+  try{
+   const url='https://np-listapi.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&pageSize=30&sortEnd=&req_trace='+now;
+   const res=await fetcher(url,controller?{signal:controller.signal}:{});
+   if(!res?.ok)throw Error('HTTP '+res?.status);
+   return parseWire(await res.json(),now);
+  }finally{if(timer)clearTimeout(timer);}
+ }
+ return {codes,providers,parse,valid,fresh,target,refresh,apply,active,normalizeSymbol,parseCustom,fetchCustom,parseWire,fetchWire};
 })();
 if(typeof module!=='undefined')module.exports=LiveQuotes;

@@ -79,7 +79,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('click',e=>{
  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||!splitHome()||e.target.closest('a,button,input,textarea,select,summary'))return;
- const card=e.target.closest('#feed-stream>.feed-card');if(card)(card.querySelector('a.feed-story-open,a.feed-quote')||card.querySelector('a[href^="#/"]'))?.click();
+ const card=e.target.closest('#feed-stream>.feed-card');if(card&&!card.matches?.('.feed-wire-card,.feed-mover-card'))(card.querySelector('a.feed-story-open,a.feed-quote')||card.querySelector('a[href^="#/"]'))?.click();
 });
 $('#reader-dialog').addEventListener('close',closeSplitReader);
 window.addEventListener('hashchange',()=>{if(splitState.active&&!splitHome()&&readerDialog.open)readerDialog.close();});

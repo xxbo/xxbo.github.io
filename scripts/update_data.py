@@ -105,22 +105,33 @@ def reader_fields(raw, rss_url):
 
 
 def feed_publication(stamp, is_atom=False):
-    try:
-        return (dt.datetime.fromisoformat(stamp.replace('Z','+00:00')) if is_atom else email.utils.parsedate_to_datetime(stamp)).isoformat()
-    except (TypeError,ValueError,AttributeError):
-        match=re.search(r'(\d{1,2})\s+(\d{1,2})\s*月\s+(\d{4})\s+(\d{2}:\d{2}:\d{2})\s+([+-]\d{4})$',stamp or '')
-        if match:
-            day,month,year,clock,offset=match.groups()
-            try:return dt.datetime.strptime(f'{year}-{month}-{day} {clock} {offset}','%Y-%m-%d %H:%M:%S %z').isoformat()
-            except ValueError:pass
+    if not stamp:
+        return None
+    raw = str(stamp).strip()
+    for candidate in ([raw] if is_atom else [None, raw]):
+        try:
+            if candidate is None:
+                return email.utils.parsedate_to_datetime(raw).isoformat()
+            return dt.datetime.fromisoformat(candidate.replace('Z', '+00:00')).isoformat()
+        except (TypeError, ValueError, AttributeError):
+            pass
+    match = re.search(r'(\d{1,2})\s+(\d{1,2})\s*月\s+(\d{4})\s+(\d{2}:\d{2}:\d{2})\s+([+-]\d{4})$', raw)
+    if match:
+        day, month, year, clock, offset = match.groups()
+        try:
+            return dt.datetime.strptime(f'{year}-{month}-{day} {clock} {offset}', '%Y-%m-%d %H:%M:%S %z').isoformat()
+        except ValueError:
+            pass
     return None
 
 
-def publisher_feed(url, source, limit=8, category='科技', leisure=False):
+def publisher_feed(url, source, limit=8, category='科技', leisure=False, auto_classify=False, selection=None):
     rows = []
     root = ET.fromstring(request(url))
     atom = '{http://www.w3.org/2005/Atom}'
-    items = root.findall('./channel/item') or root.findall(atom+'entry')
+    rdf = '{http://purl.org/rss/1.0/}'
+    dc = '{http://purl.org/dc/elements/1.1/}'
+    items = root.findall('./channel/item') or root.findall(rdf+'item') or root.findall(atom+'entry')
     def markup(node):
         if node is None:return ''
         if not len(node):return node.text or ''
@@ -131,23 +142,25 @@ def publisher_feed(url, source, limit=8, category='科技', leisure=False):
         return (cloned.text or '')+''.join(ET.tostring(child,encoding='unicode') for child in cloned)
     for item in items[:limit]:
         is_atom = item.tag == atom+'entry'
+        is_rdf = item.tag == rdf+'item'
         content = item.find(atom+'content' if is_atom else '{http://purl.org/rss/1.0/modules/content/}encoded')
-        if content is None:content = item.find(atom+'summary' if is_atom else 'description')
+        if content is None:content = item.find(atom+'summary' if is_atom else rdf+'description' if is_rdf else 'description')
         raw = markup(content)
-        title = clean(item.findtext(atom+'title' if is_atom else 'title'))
+        title = clean(item.findtext(atom+'title' if is_atom else rdf+'title' if is_rdf else 'title'))
         fields = reader_fields(raw, url)
         if not title and leisure:title = re.sub(r'\s+', ' ', fields['reader_text'])[:80]
-        link = next((x.get('href','') for x in item.findall(atom+'link') if x.get('rel','alternate')=='alternate'),'') if is_atom else (item.findtext('link') or '').strip()
+        link = next((x.get('href','') for x in item.findall(atom+'link') if x.get('rel','alternate')=='alternate'),'') if is_atom else (item.findtext(rdf+'link' if is_rdf else 'link') or '').strip()
         if not link:continue
         link = urllib.parse.urljoin(url,link)
         if link.startswith('http://'):link = 'https://' + link[7:]
         if not title or not link.startswith('https://'):continue
-        stamp = (item.findtext(atom+'published') or item.findtext(atom+'updated')) if is_atom else item.findtext('pubDate')
-        published = feed_publication(stamp,is_atom)
+        stamp = (item.findtext(atom+'published') or item.findtext(atom+'updated')) if is_atom else (item.findtext('pubDate') or item.findtext(dc+'date'))
+        published = feed_publication(stamp, is_atom or is_rdf)
+        cat = classify(title, category) if auto_classify and not leisure else category
         rows.append({'id': 'rss:'+hashlib.sha256(link.encode()).hexdigest()[:20],
-                     'title': title, 'url': link, 'source': source, 'category': category, 'leisure': leisure,
+                     'title': title, 'url': link, 'source': source, 'category': cat, 'leisure': leisure,
                      'published_at': published, 'fetched_at': NOW, 'kind': 'headline',
-                     'selection': '轻松阅读 · RSS' if leisure else '科技媒体 RSS', **fields, **feed_images(item, raw, link)})
+                     'selection': selection or ('轻松阅读 · RSS' if leisure else '国际与深度媒体 RSS' if auto_classify else '科技媒体 RSS'), **fields, **feed_images(item, raw, link)})
     if not rows:raise ValueError(source+' RSS 未返回条目')
     return chinese_articles(rows) if leisure else rows
 
@@ -199,14 +212,17 @@ def bbc_world(category):
     return rows
 
 
-def classify(title):
-    if any(w in title for w in ('AI', '人工智能', '大模型', 'OpenAI', '芯片', '半导体', '苹果', '英伟达', '算力')):
+def classify(title, default='金融'):
+    t = title or ''
+    if any(w in t for w in ('AI', '人工智能', '大模型', 'OpenAI', 'Anthropic', 'Gemini', '芯片', '半导体', '苹果', '英伟达', 'NVIDIA', '算力', '机器人', '开源', '软件', 'GitHub', 'LLM')):
         return '科技'
-    if any(w in title for w in ('俄', '乌克兰', '伊朗', '中东', '战争', '以色列')):
+    if any(w in t for w in ('俄', '乌克兰', '伊朗', '中东', '战争', '以色列', '欧盟', '北约', '联合国', '外交', '选举', '大选', '关税', '停火', '总统', '首相')):
         return '全球'
-    if any(w in title for w in ('国务院', '证监会', '吴清', '潘功胜', '政策', '央行', '财政部')):
+    if any(w in t for w in ('国务院', '证监会', '吴清', '潘功胜', '发改委', '财政部', '人大', '工信部', '国常会')):
         return '政治'
-    return '金融'
+    if any(w in t for w in ('股', '债', '汇', '利率', '降息', '加息', '美联储', 'Fed', 'FOMC', '央行', '通胀', 'CPI', 'GDP', 'PMI', '财报', '黄金', '原油', '基金', '银行', 'IPO', '市值', '营收')):
+        return '金融'
+    return default
 
 
 def cls_headlines():
@@ -276,17 +292,37 @@ def flash_feed():
     return rows
 
 
+def zaobao_headlines():
+    rows = google_news('全球', 'site:zaobao.com.sg')[:14]
+    if not rows:
+        raise ValueError('联合早报索引未返回条目')
+    for r in rows:
+        r.update(source='联合早报', category=classify(r['title'], '全球'), kind='headline', selection='亚太媒体报道')
+    return rows
+
+
 def news_candidates():
     result = {}
     publishers = {
-        'editorial:ifanr': ('爱范儿 RSS', lambda: publisher_feed('https://www.ifanr.com/feed', '爱范儿'), 'site:ifanr.com', '科技'),
-        'editorial:geekpark': ('极客公园 RSS', lambda: publisher_feed('https://www.geekpark.net/rss', '极客公园'), 'site:geekpark.net', '科技'),
+        'editorial:ifanr': ('爱范儿 RSS', lambda: publisher_feed('https://www.ifanr.com/feed', '爱范儿', 10, '科技'), 'site:ifanr.com', '科技'),
+        'editorial:geekpark': ('极客公园 RSS', lambda: publisher_feed('https://www.geekpark.net/rss', '极客公园', 10, '科技'), 'site:geekpark.net', '科技'),
         'editorial:cls': ('财联社首页', cls_headlines, 'site:cls.cn', '金融'),
-        'editorial:wsc': ('华尔街见闻 RSS', wallstreet_headlines, 'site:wallstreetcn.com', '金融')}
+        'editorial:wsc': ('华尔街见闻 RSS', wallstreet_headlines, 'site:wallstreetcn.com', '金融'),
+        'editorial:bbc_zh': ('BBC 中文 RSS', lambda: publisher_feed('https://feeds.bbci.co.uk/zhongwen/simp/rss.xml', 'BBC 中文', 14, '全球', auto_classify=True), 'site:bbc.com/zhongwen', '全球'),
+        'editorial:ft_zh': ('FT 中文网 RSS', lambda: publisher_feed('https://www.ftchinese.com/rss/feed', 'FT 中文网', 14, '金融', auto_classify=True), 'site:ftchinese.com', '金融'),
+        'editorial:nyt_zh': ('纽约时报中文网 RSS', lambda: publisher_feed('https://cn.nytimes.com/rss/', '纽约时报中文网', 14, '全球', auto_classify=True), 'site:cn.nytimes.com', '全球'),
+        'editorial:dw_zh': ('德国之声中文 RSS', lambda: publisher_feed('https://rss.dw.com/xml/rss-chi-all', '德国之声中文', 12, '全球', auto_classify=True), 'site:dw.com', '全球'),
+        'editorial:rfi_zh': ('法广中文 RSS', lambda: publisher_feed('https://www.rfi.fr/cn/rss', '法广中文', 10, '全球', auto_classify=True), 'site:rfi.fr', '全球'),
+        'editorial:zaobao': ('联合早报检索', zaobao_headlines, '联合早报 国际 OR 财经', '全球'),
+        'editorial:cnbc': ('CNBC 国际财经 RSS', lambda: publisher_feed('https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362', 'CNBC', 10, '金融', auto_classify=True, selection='国际财经 RSS（英文）'), 'site:cnbc.com world economy', '金融'),
+        'editorial:techcrunch': ('TechCrunch RSS', lambda: publisher_feed('https://techcrunch.com/feed/', 'TechCrunch', 10, '科技', selection='海外科技 RSS（英文）'), 'site:techcrunch.com AI OR startup', '科技'),
+        'editorial:hn': ('Hacker News 热门 RSS', lambda: publisher_feed('https://hnrss.org/frontpage?points=150', 'Hacker News', 8, '科技', selection='开发者社区高分（英文）'), 'Hacker News AI OR open source', '科技'),
+        'editorial:fed': ('美联储官方发布 RSS', lambda: publisher_feed('https://www.federalreserve.gov/feeds/press_all.xml', '美联储 Fed', 8, '金融', selection='央行官方发布（英文）'), 'site:federalreserve.gov monetary policy', '金融'),
+    }
     for key,(name,fn,query,category) in publishers.items():
         result[key]=[(name,fn),('Google 新闻 / 原媒体报道索引',lambda c=category,q=query:google_news(c,q))]
     result['wire:eastmoney']=[('东方财富快讯',flash_feed),('华尔街见闻财经报道（非快讯）',wallstreet_headlines)]
-    queries={'科技':'大模型 OR 半导体 OR OpenAI OR 英伟达','金融':'A股 OR 港股 OR 美股 OR 利率','全球':'俄乌 OR 中东 OR 地缘政治','政治':'国务院 OR 央行 OR 财政部 OR 中国政策'}
+    queries={'科技':'大模型 OR 半导体 OR OpenAI OR 英伟达 OR 机器人','金融':'A股 OR 港股 OR 美股 OR 利率 OR 美联储 OR 汇率','全球':'俄乌 OR 中东 OR 欧盟 OR 日韩 OR 关税 OR 地缘政治','政治':'国务院 OR 央行 OR 财政部 OR 发改委 OR 中国政策'}
     for category,query in queries.items():
         chain=[('Google 新闻检索',lambda c=category,q=query:google_news(c,q))]
         if category=='科技':
@@ -324,7 +360,8 @@ def collect_dashboard(previous,now):
         jobs['minute:'+code]=(minute_candidates(code,request),[old] if old.get('points') else [],lambda rows,o=old:validate_minutes(rows,now,o),None)
     for key,chain in news_candidates().items():
         prior=[r for r in previous.get('news',[]) if r.get('feed_id')==key]
-        jobs[key]=(chain,prior,(lambda rows:validate_news(chinese_articles(rows),now,30)) if key.startswith('leisure:') else (lambda rows:validate_news(rows,now)),lambda rows:sorted((n['id'],fingerprint(n)) for n in rows))
+        max_age = 30 if key.startswith('leisure:') else 21 if key=='editorial:fed' else 7
+        jobs[key]=(chain,prior,(lambda rows,a=max_age:validate_news(chinese_articles(rows),now,a)) if key.startswith('leisure:') else (lambda rows,a=max_age:validate_news(rows,now,a)),lambda rows:sorted((n['id'],fingerprint(n)) for n in rows))
     for cal in CALENDAR_SOURCES:
         key='calendar:'+cal;prior=[r for r in previous.get('calendar',[]) if r.get('feed_id')==key]
         jobs[key]=(calendar_candidates(cal,request,now,prior),prior,lambda rows:validate_calendar(rows,now),lambda rows:sorted((r['id'],r['date'],r['time'],r.get('end_date')) for r in rows))

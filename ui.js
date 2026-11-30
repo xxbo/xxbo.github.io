@@ -6,7 +6,8 @@ function layoutSettings(){
   layoutPreferences={
    theme:['clear','paper','blue','night'].includes(saved?.theme)?saved.theme:'clear',
    density:saved?.density==='compact'?'compact':'comfortable',
-   readerFont:[16,17,18,19,20,21,22].includes(saved?.readerFont)?saved.readerFont:18
+   readerFont:[16,17,18,19,20,21,22].includes(saved?.readerFont)?saved.readerFont:18,
+   sidebarCollapsed:!!saved?.sidebarCollapsed
   };
  }
  return layoutPreferences;
@@ -23,10 +24,18 @@ function applyLayout(){
  const themeLabel=document.getElementById('theme-label');
  if(themeLabel)themeLabel.textContent={clear:'清晰白',paper:'暖纸',blue:'冷蓝',night:'极夜'}[s.theme];
  document.body.classList.toggle('density-compact',s.density==='compact');
+ document.body.classList.toggle('sidebar-collapsed',!!s.sidebarCollapsed);
+ const sideToggle=document.getElementById('sidebar-toggle');
+ if(sideToggle)sideToggle.setAttribute('aria-pressed',String(!!s.sidebarCollapsed));
  document.querySelectorAll('[data-density]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.density===s.density)));
  const dialog=$('#reader-dialog');
  dialog?.style?.setProperty('--reader-font',s.readerFont+'px');
  syncSavedBadges();
+}
+function toggleSidebar(){
+ layoutSettings().sidebarCollapsed=!layoutSettings().sidebarCollapsed;
+ persist('layout',layoutPreferences);
+ applyLayout();
 }
 function syncNavigation(root){
  const primary={global:'global',markets:'global',events:'events',topics:'topics',news:'news',overview:'overview',research:'research'}[root]||null;
@@ -45,6 +54,7 @@ function syncNavigation(root){
  if(menu)menu.open=false;
 }
 document.addEventListener('click',e=>{
+ if(e.target.closest?.('#sidebar-toggle')){toggleSidebar();return;}
  const jump=e.target.closest('[data-scroll-section]');
  if(jump){
   const target=document.getElementById(jump.dataset.scrollSection);
@@ -66,6 +76,9 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   const menu=$('#workspace-menu');
   if(menu?.open){menu.open=false;menu.querySelector('summary')?.focus();}
+ }
+ if(e.key==='['&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)&&!e.target?.isContentEditable){
+  e.preventDefault();toggleSidebar();
  }
 });
 document.addEventListener('click',e=>{
@@ -137,7 +150,7 @@ const CommandPalette=(()=>{
  const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const basePages=[
   {id:'page:overview',group:'视图导航',title:'今日概览',sub:'首页综合动态与市场分时',keywords:'home overview 首页 概览 动态',route:'#/overview'},
-  {id:'page:global',group:'视图导航',title:'全球市场',sub:'22 项股指、外汇、黄金原油与美债收益率',keywords:'global markets 全球 市场 行情 外汇 期货 美债',route:'#/global'},
+  {id:'page:global',group:'视图导航',title:'全球市场',sub:'25 项股指、VIX、离岸汇率、黄金、BTC 与美债收益率',keywords:'global markets 全球 市场 行情 外汇 期货 美债 vix btc',route:'#/global'},
   {id:'page:news',group:'视图导航',title:'新闻雷达',sub:'分类资讯、快讯与偏好排序',keywords:'news 新闻 资讯 快讯 雷达',route:'#/news/全部'},
   {id:'page:events',group:'视图导航',title:'事件追踪',sub:'多来源聚合事件时间线与修订记录',keywords:'events 事件 追踪 档案',route:'#/events'},
   {id:'page:research',group:'视图导航',title:'研究桌',sub:'个人研究问题、证据篮与备份恢复',keywords:'research 研究 证据 课题',route:'#/research'},
@@ -146,10 +159,11 @@ const CommandPalette=(()=>{
   {id:'page:calendar',group:'视图导航',title:'经济日历',sub:'官方发布日程与宏观指标公布值',keywords:'calendar 日历 宏观 CPI 非农 FOMC 统计局',route:'#/calendar'},
   {id:'page:changes',group:'视图导航',title:'变化清单',sub:'对照上次访问、上一存档日或七天前的变化',keywords:'changes 变化 对比 新增',route:'#/changes'},
   {id:'page:review',group:'视图导航',title:'存档与复盘',sub:'最近 45 天每日快照与个人复盘日志',keywords:'review archive 存档 复盘 历史',route:'#/review'},
-  {id:'page:watch',group:'视图导航',title:'我的自选',sub:'管理自选观察标的',keywords:'watch 自选 观察',route:'#/watch'},
+  {id:'page:watch',group:'视图导航',title:'我的自选',sub:'管理自选指数与任意个股 / ETF 代码',keywords:'watch 自选 观察 个股 etf 代码',route:'#/watch'},
   {id:'page:saved',group:'视图导航',title:'我的收藏',sub:'本机收藏留存的报道',keywords:'saved bookmark 收藏 稍后读',route:'#/saved'},
   {id:'page:preferences',group:'视图导航',title:'阅读偏好与本机备份',sub:'推荐权重、全量数据导出与导入恢复',keywords:'preferences backup export import 偏好 设置 备份 导出 导入',route:'#/preferences'},
   {id:'page:health',group:'视图导航',title:'数据来源与健康',sub:'主备源状态、校验提醒与采集审计',keywords:'health status 数据健康 来源 状态',route:'#/health'},
+  {id:'ui:sidebar',group:'界面设置',title:'收起 / 展开左侧导航栏',sub:'切换紧凑图标栏以专注阅读信息流（快捷键 [）',keywords:'sidebar collapse 侧边栏 折叠 收起 展开',action:()=>toggleSidebar()},
   {id:'theme:clear',group:'界面设置',title:'切换主题：清晰白',sub:'清爽浅底 · 高对比阅读',keywords:'theme light clear 主题 清晰白 浅色 日间',action:()=>setThemeChoice('clear')},
   {id:'theme:paper',group:'界面设置',title:'切换主题：暖纸',sub:'柔和纸感 · 长文友好',keywords:'theme paper 主题 暖纸 护眼',action:()=>setThemeChoice('paper')},
   {id:'theme:blue',group:'界面设置',title:'切换主题：冷蓝',sub:'冷静蓝灰 · 盘面聚焦',keywords:'theme blue 主题 冷蓝',action:()=>setThemeChoice('blue')},
@@ -168,12 +182,15 @@ const CommandPalette=(()=>{
    }
    return items;
   });
+  const custom=(st.customQuotes||[]).map(c=>({
+   id:'c:'+c.id,group:'自选代码',title:c.name,sub:`${c.region} · ${c.symbol} · ${c.price} (${typeof signed==='function'?signed(c.change_pct):''})`,keywords:[c.id,c.name,c.symbol,c.region].filter(Boolean).join(' ').toLowerCase(),route:'#/watch'
+  }));
   const topics=(typeof Topics!=='undefined'?Topics.definitions:[]).map(t=>({
    id:'topic:'+t.id,group:'关注主线',title:'主线：'+t.name,sub:(t.keywords||[]).slice(0,5).join(' · '),keywords:[t.id,t.name,...(t.keywords||[])].join(' ').toLowerCase(),route:'#/topics/'+encodeURIComponent(t.id)
   }));
   if(!q){
    const watched=(st.watch||[]).map(id=>markets.find(x=>x.id==='m:'+id)).filter(Boolean);
-   return [...watched,...basePages.slice(0,10),...topics.slice(0,3)].slice(0,16);
+   return [...watched,...custom.slice(0,3),...basePages.slice(0,10),...topics.slice(0,3)].slice(0,16);
   }
   const tokens=q.split(/\s+/).filter(Boolean);
   const matchScore=item=>{
@@ -186,7 +203,7 @@ const CommandPalette=(()=>{
    if(item.group==='全球市场')s+=6;
    return s;
   };
-  const matched=[...markets,...topics,...basePages].map(item=>({item,s:matchScore(item)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).map(x=>x.item);
+  const matched=[...markets,...custom,...topics,...basePages].map(item=>({item,s:matchScore(item)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).map(x=>x.item);
   const events=(st.data?.events||[]).filter(e=>e?.title&&tokens.every(tok=>e.title.toLowerCase().includes(tok))).slice(0,5).map(e=>({
    id:'ev:'+e.id,group:'事件档案',title:e.title,sub:`${e.articles?.length||1} 篇报道 · 事件时间线`,route:'#/events/'+encodeURIComponent(e.id)
   }));

@@ -14,13 +14,16 @@ INSTRUMENTS={
  'ukFTSE':dict(name='英国富时100',region='欧洲',symbol='^FTSE',timezone='Europe/London',asset_class='stocks',unit='点',currency='GBP',close='16:30'),
  'inNIFTY':dict(name='印度NIFTY50',region='印度',symbol='^NSEI',timezone='Asia/Kolkata',asset_class='stocks',unit='点',currency='INR',close='15:30'),
  'auASX':dict(name='澳洲ASX200',region='澳大利亚',symbol='^AXJO',timezone='Australia/Sydney',asset_class='stocks',unit='点',currency='AUD',close='16:15'),
+ 'volVIX':dict(name='VIX 波动率指数',region='美股',symbol='^VIX',timezone='America/New_York',asset_class='stocks',unit='点',currency='USD',close='16:15',note='CBOE 标普500隐含波动率指数；数值抬升通常反映期权市场避险定价升温，不等同于股指上涨。'),
  'fxUSDCNY':dict(name='美元 / 人民币',region='外汇',symbol='CNY=X',timezone='Europe/London',asset_class='fx',unit='人民币/美元',currency='CNY',close='24:00',precision=4,note='USD/CNY 上升表示每美元可兑换更多人民币；数据商报价，不是银行结售汇价或人民币中间价。'),
+ 'fxUSDCNH':dict(name='美元 / 离岸人民币',region='外汇',symbol='CNH=X',timezone='Asia/Hong_Kong',asset_class='fx',unit='离岸人民币/美元',currency='CNH',close='24:00',precision=4,note='USD/CNH 反映离岸市场汇率波动；数值上升表示美元相对离岸人民币走强。'),
  'fxEURUSD':dict(name='欧元 / 美元',region='外汇',symbol='EURUSD=X',timezone='Europe/London',asset_class='fx',unit='美元/欧元',currency='USD',close='24:00',precision=4,note='EUR/USD 上升表示欧元相对美元走强。数据商报价，不是银行成交保证价。'),
  'fxUSDJPY':dict(name='美元 / 日元',region='外汇',symbol='JPY=X',timezone='Europe/London',asset_class='fx',unit='日元/美元',currency='JPY',close='24:00',precision=3,note='USD/JPY 上升表示美元相对日元走强。'),
  'fxDXY':dict(name='美元指数',region='外汇',symbol='DX-Y.NYB',timezone='America/New_York',asset_class='fx',unit='点',currency='USD',close='24:00',note='美元指数不等于某一货币对；各汇率报价方向分别说明。'),
  'goldUS':dict(name='COMEX 黄金期货',region='商品',symbol='GC=F',timezone='America/New_York',asset_class='commodities',unit='美元/盎司',currency='USD',close='24:00',note='数据商所列近月期货，非现货金价；合约滚动可能造成价格与技术序列跳变。'),
  'oilWTI':dict(name='WTI 原油期货',region='商品',symbol='CL=F',timezone='America/New_York',asset_class='commodities',unit='美元/桶',currency='USD',close='24:00',note='数据商所列近月期货，非现货或加油站油价；合约滚动可能造成序列跳变。'),
  'oilBrent':dict(name='布伦特原油期货',region='商品',symbol='BZ=F',timezone='America/New_York',asset_class='commodities',unit='美元/桶',currency='USD',close='24:00',note='数据商所列布伦特期货，非现货报价；合约滚动可能造成序列跳变。'),
+ 'cryptoBTC':dict(name='比特币 (BTC/USD)',region='数字资产',symbol='BTC-USD',timezone='UTC',asset_class='commodities',unit='美元/枚',currency='USD',close='24:00',precision=2,note='7×24 小时交易数字资产，仅作全球流动性与风险偏好参考，波动显著高于传统资产。'),
  'rateUS2Y':dict(name='美国2年期国债收益率',region='利率',symbol='BC_2YEAR',timezone='America/New_York',asset_class='rates',unit='%',precision=3,close='24:00',note='美国财政部每日国债平价收益率曲线，年化百分比；只提供观测日期，非实时债券价格。'),
  'rateUS10Y':dict(name='美国10年期国债收益率',region='利率',symbol='BC_10YEAR',timezone='America/New_York',asset_class='rates',unit='%',precision=3,close='24:00',note='美国财政部每日国债平价收益率曲线，年化百分比；收益率上升不代表债券价格上涨。')
 }
