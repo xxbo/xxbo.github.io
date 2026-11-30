@@ -109,7 +109,22 @@ def quote_candidates(code,request,now):
  return [('Yahoo Finance',lambda:yahoo_quote(code,request,now)),('Yahoo Finance 备用通道（同源）',lambda:yahoo_quote(code,request,now,True))]
 
 
+def eastmoney_fx_history(secid,expected_code,request):
+ url='https://push2his.eastmoney.com/api/qt/stock/kline/get?secid='+secid+'&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=0&end=20500101&lmt=320'
+ data=(json.loads(request(url)).get('data') or {})
+ if data.get('code')!=expected_code:raise ValueError('东方财富外汇标的代码不匹配')
+ rows=[]
+ for line in data.get('klines') or []:
+  parts=str(line).split(',')
+  if len(parts)<6:continue
+  o,c,h,l,v=number(parts[1]),number(parts[2]),number(parts[3]),number(parts[4]),number(parts[5])
+  if c is not None and c>0:rows.append({'date':parts[0][:10],'open':o,'close':c,'high':h,'low':l,'volume':v})
+ return rows
+
+
 def history_candidates(code,request):
- result=[('Yahoo Finance 日线',lambda:yahoo_history(code,request)),('Yahoo Finance 日线备用通道（同源）',lambda:yahoo_history(code,request,True))]
+ result=[]
+ if code=='fxUSDCNH':result.append(('东方财富离岸汇率日线',lambda:eastmoney_fx_history('133.USDCNH','USDCNH',request)))
+ result.extend([('Yahoo Finance 日线',lambda:yahoo_history(code,request)),('Yahoo Finance 日线备用通道（同源）',lambda:yahoo_history(code,request,True))])
  if INSTRUMENTS[code]['asset_class']=='fx':result.append(('Yahoo Finance 日收盘序列（无 OHLC）',lambda:yahoo_close_history(code,request)))
  return result

@@ -43,4 +43,9 @@ class GlobalTests(unittest.TestCase):
   self.assertTrue(session_key('deDAX','2026-10-21T15:00:00+00:00').endswith('-open'))
   self.assertTrue(session_key('deDAX','2026-12-21T16:40:00+00:00').endswith('-closed'))
   self.assertTrue(mark_partial([{'date':'2026-10-20'}],'goldUS','2026-10-21T02:00:00+00:00')[0]['partial'])
+ def test_eastmoney_usdcnh_history(self):
+  cands=history_candidates('fxUSDCNH',lambda u:json.dumps({'data':{'code':'USDCNH','klines':['2026-10-20,7.1200,7.1250,7.1300,7.1180,0']}}).encode())
+  self.assertEqual(cands[0][0],'东方财富离岸汇率日线')
+  rows=cands[0][1]()
+  self.assertEqual(len(rows),1);self.assertEqual(rows[0]['close'],7.125);self.assertEqual(rows[0]['high'],7.13)
 if __name__=='__main__':unittest.main()
