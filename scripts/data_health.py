@@ -126,7 +126,15 @@ def validate_quote(rows, now, previous=None):
     current=date_time(now)
     if stamp>current+dt.timedelta(minutes=15):raise DataInvalid('报价时间在未来')
     if current-stamp>dt.timedelta(days=10):raise DataInvalid('源端报价超过十天未更新')
-    if previous and date_time(previous.get('quote_at')) and stamp<date_time(previous['quote_at']):
+    prev_stamp=date_time(previous.get('quote_at')) if previous else None
+    if prev_stamp and stamp<prev_stamp:
+        # Closed/weekend FX & global feeds sometimes settle closing timestamps a few minutes earlier across CDN nodes.
+        if current-prev_stamp>dt.timedelta(hours=6) and prev_stamp-stamp<=dt.timedelta(minutes=10):
+            kept=copy.deepcopy(previous)
+            kept['fetched_at']=row.get('fetched_at') or now
+            issues=['休市定盘时刻存在轻微节点差异，已保留同收盘窗口内较新的报价记录']
+            if current-prev_stamp>dt.timedelta(days=4):issues.append('源端报价较早；可能为休市，未据此确认接口故障')
+            return [kept],issues
         raise DataInvalid('报价时间回退，拒绝覆盖较新记录')
     issues=[]
     if current-stamp>dt.timedelta(days=4):issues.append('源端报价较早；可能为休市，未据此确认接口故障')

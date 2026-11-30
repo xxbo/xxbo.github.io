@@ -6,7 +6,10 @@ let returnRoute = '#/news/全部';
 let chartPeriod = 60;
 let techPeriod = 120;
 let techOverlay = "ma";
-function navigate(path) { if(location.hash === path) renderRoute(); else location.hash=path; }
+function navigate(path) {
+  if ((path==='#/overview'||path==='#/')&&typeof readerDialog!=='undefined'&&readerDialog?.open) readerDialog.close();
+  if(location.hash === path) renderRoute(); else location.hash=path;
+}
 function eventId(e) { return e.id||[e.date,e.time,e.country,e.title].join('|'); }
 function newsById(id) { return (state.data.news||[]).find(n=>n.id===id)||state.saved[id]||recentArticles[id]||(state.data.events||[]).flatMap(e=>e.articles).find(n=>n.id===id)||Object.values(eventStorage()).flatMap(e=>e.articles).find(n=>n.id===id); }
 function routeCrumbs(items) { return '<nav class="detail-crumbs" aria-label="面包屑"><a href="#/overview">今日概览</a>'+items.map(i=>'<span>/</span>'+(i.href?`<a href="${esc(i.href)}">${esc(i.label)}</a>`:`<span aria-current="page">${esc(i.label)}</span>`)).join('')+'</nav>'; }
@@ -34,9 +37,12 @@ function chartMarkup(m,period=30) {
   const xy=p.map((x,i)=>[left+i/(p.length-1)*width,top+height-(x.close-low)/span*height]);
   const points=xy.map(v=>v.map(n=>n.toFixed(2)).join(',')).join(' ');
   const color=values[values.length-1]>=values[0]?'var(--red)':'var(--green)';
-  const grid=Array.from({length:5},(_,i)=>{const y=top+height*i/4;return `<line x1="${left}" x2="${left+width}" y1="${y}" y2="${y}" stroke="#e9eef0" stroke-dasharray="3 4"/><text x="${left-12}" y="${y+4}" text-anchor="end" fill="#97a4a9" font-size="11">${chartNum(high-span*i/4)}</text>`;}).join('');
+  const grid=Array.from({length:5},(_,i)=>{const y=top+height*i/4;return `<line x1="${left}" x2="${left+width}" y1="${y}" y2="${y}" stroke="var(--chart-grid)" stroke-dasharray="3 4"/><text x="${left-12}" y="${y+4}" text-anchor="end" fill="var(--muted)" font-size="11">${chartNum(high-span*i/4)}</text>`;}).join('');
   const dots=xy.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="7" fill="transparent" stroke="transparent"><title>${esc(p[i].date)} 收盘 ${chartNum(p[i].close)}</title></circle>`).join('');
-  return `<svg class="history-chart" viewBox="0 0 760 280" role="img" aria-label="${esc(m.name)}最近${p.length}个日线收盘价，首日${chartNum(values[0])}，末日${chartNum(values[values.length-1])}">${grid}<polygon points="${left},${top+height} ${points} ${left+width},${top+height}" fill="${color}" opacity=".08"/><polyline points="${points}" stroke="${color}" stroke-width="2.5" fill="none"/>${dots}<text x="${left}" y="269" fill="#97a4a9" font-size="11">${esc(p[0].date)}</text><text x="${left+width}" y="269" text-anchor="end" fill="#97a4a9" font-size="11">${esc(p[p.length-1].date)}</text></svg><p class="chart-caption">历史日线价格 · 当日未完成日线可能包含盘中值 · 非分时图 · 悬停可查看数值</p>`;
+  const hoverPts=p.map((row,i)=>{const prev=p[i-1]?.close,pct=prev?(row.close/prev-1)*100:null;return {x:xy[i][0].toFixed(2),y:xy[i][1].toFixed(2),text:`${row.date}${row.partial?'（未完成日线）':''} · 收盘 ${chartNum(row.close)}${pct!==null?' ('+signed(pct)+')':''}`};});
+  const defaultText=`最新日线 ${p.at(-1).date} · 收盘 ${chartNum(p.at(-1).close)} · 移动光标查看逐日点位`;
+  const chartId=typeof registerInteractiveChart==='function'?registerInteractiveChart({viewW:760,left,plotW:width,points:hoverPts,defaultText,syncGroup:''}):'';
+  return `<div class="chart-interactive" ${chartId?`data-chart-id="${chartId}"`:''}><div class="chart-readout" data-chart-readout>${esc(defaultText)}</div><svg class="history-chart" viewBox="0 0 760 280" role="img" aria-label="${esc(m.name)}最近${p.length}个日线收盘价，首日${chartNum(values[0])}，末日${chartNum(values[values.length-1])}">${grid}<polygon points="${left},${top+height} ${points} ${left+width},${top+height}" fill="${color}" opacity=".08"/><polyline points="${points}" stroke="${color}" stroke-width="2.5" fill="none"/><line data-chart-crosshair x1="0" x2="0" y1="${top}" y2="${top+height}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3" opacity="0" pointer-events="none"/><circle data-chart-dot cx="0" cy="0" r="4.2" fill="var(--accent)" stroke="var(--paper)" stroke-width="1.6" opacity="0" pointer-events="none"/>${dots}<text x="${left}" y="269" fill="var(--muted)" font-size="11">${esc(p[0].date)}</text><text x="${left+width}" y="269" text-anchor="end" fill="var(--muted)" font-size="11">${esc(p[p.length-1].date)}</text></svg></div><p class="chart-caption">历史日线价格 · 当日未完成日线可能包含盘中值 · 非分时图 · 悬停或滑动可查看逐日数值</p>`;
 }
 function marketHeader(m) { return `<div class="market-detail-heading"><div><div class="eyebrow">${esc(m.region)} / ${esc(m.id.toUpperCase())}</div><h1>${esc(m.name)}</h1><div class="article-meta">${esc(m.source)} · ${esc(marketQuoteLabel(m))}</div></div><button class="outline-button" data-watch-toggle="${esc(m.id)}">${state.watch.includes(m.id)?'✓ 已加入自选':'+ 加入自选'}</button></div><div class="quote-overview"><strong>${marketPrice(m)}</strong><span class="${marketTone(m)}">${marketDelta(m)} <small>${GlobalMarkets.number(m,m.change)}</small></span><label>${esc(marketUnit(m))} · 最近报价 · 非实时</label></div>`; }
 function marketPage(m,mode="overview") {
@@ -69,7 +75,7 @@ function renderRoute(scroll=true) {
   }
   $('#view-label').innerHTML=root==='markets'?'<a href="#/global">全球市场</a> / 行情详情':root==='global'?'<a href="#/global">全球市场</a>':root==='research'?'<a href="#/research">研究桌</a>':root==='changes'?'<a href="#/changes">变化清单</a>':root==='review'?'<a href="#/review">存档与复盘</a>':root==='preferences'?'<a href="#/preferences">阅读偏好</a>':root==='events'?'<a href="#/events">事件追踪</a>':root==='health'?'<a href="#/health">数据健康</a>':root==='topics'?'<a href="#/topics">关注主线</a>':root==='calendar'?'<a href="#/calendar">经济日历</a>':'<a href="#/news/全部">新闻雷达</a> / 报道详情';
   syncNavigation(root);
-  if(!state.loaded){$('#detail-page').innerHTML='<div class="paper empty">正在读取详情…</div>';return;}
+  if(!state.loaded||(state.data.core_only&&state.hydrationTask&&['review','changes','events','health','topics','calendar'].includes(root))){$('#detail-page').innerHTML='<div class="paper empty">正在读取完整快照…</div>';return;}
   let content;
   if(root==='news') {const n=newsById(parts[3]);if(n){state.read[n.id]=true;persist('read',state.read);content=articlePage(n);}}
   if(root==='markets') {const m=(state.data.markets||[]).find(m=>m.id===parts[1]);if(m)content=marketPage(m,parts[2]||'overview');}

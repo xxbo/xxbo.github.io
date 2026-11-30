@@ -36,7 +36,7 @@ export const PUBLIC_FILES: ReadonlySet<string> = new Set([
 ]);
 
 export interface ResolvedRoute {
-  kind: 'file' | 'redirect' | 'rail-city-bridge';
+  kind: 'file' | 'redirect' | 'rail-city-bridge' | 'dashboard-core';
   target: string;
   cacheControl: string;
 }
@@ -86,6 +86,14 @@ export function resolvePublicRoute(rawPathname: string): ResolvedRoute | null {
       kind: 'rail-city-bridge',
       target: 'https://xxbo.github.io/rail-city/',
       cacheControl: 'no-cache',
+    };
+  }
+
+  if (decoded === '/data/dashboard-core.json') {
+    return {
+      kind: 'dashboard-core',
+      target: 'data/dashboard.json',
+      cacheControl: 'no-cache, no-store, must-revalidate',
     };
   }
 

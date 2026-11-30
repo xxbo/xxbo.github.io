@@ -16,4 +16,12 @@ const switched=Desk.compare({...sample,markets:[{...sample.markets[0],history_so
 const q={id:'q',title:'question',evidence:[],versions:[],reviews:[]},fields={title:'question',topic:'growth',hypothesis:'uncertain',verify:'a',invalidate:'b',keywords:[],due:''};const v1=Desk.revise(q,fields,before,{generated_at:before});const v2=Desk.revise(v1,{...fields,hypothesis:'changed'},at,{generated_at:at});assert.equal(v1.versions.length,1);assert.equal(v2.versions.length,2);assert.equal(v2.versions[0].hypothesis,'uncertain');assert.equal(Desk.revise(v2,{...fields,hypothesis:'changed'},at,{}),v2);
 const evidence={id:'a',title:'original title',excerpt:'original summary',captured_at:before};const pinned=Desk.pin(v2,evidence);assert.equal(pinned.reason,'added');const repeated=Desk.pin(pinned.item,{...evidence,excerpt:'new summary'});assert.equal(repeated.reason,'duplicate');assert.equal(repeated.item.evidence[0].excerpt,'original summary');assert.equal(v2.evidence.length,0);
 assert.equal(Desk.pin({...q,evidence:Array.from({length:30},(_,i)=>({id:''+i}))},evidence).reason,'limit');assert.equal(Desk.cleanResearch(null).length,0);assert.equal(Desk.cleanResearch([null,{},q])[0].id,'q');
-console.log('Desk checks passed: dated baselines, truthful gaps, 45-date archive, source revisions, quote vs daily comparisons, immutable evidence and version history.');
+const merged=Desk.mergeResearch([pinned.item],{format:'guanchao-research-v1',questions:[{...v2,evidence:[{id:'b',title:'second'}]},{id:'q2',title:'new topic',created_at:at}]});
+assert.equal(merged.added,1);assert.equal(merged.updated,1);assert.equal(merged.total,2);
+assert.equal(merged.items.find(x=>x.id==='q').evidence.length,2,'existing and imported evidence must merge without duplicates');
+assert.throws(()=>Desk.mergeResearch([],{bad:true}),/研究问题列表/);
+const wb=Desk.cleanWorkspaceBackup({watch:['sh000001','<bad>','sh000001'],saved:{n1:{id:'n1',title:'Saved'}},notes:{n1:'my note',empty:'   '},layout:{theme:'night',density:'compact',readerFont:20},questions:[{id:'q3',title:'backed up'}]},{topicValid:id=>id==='ai'});
+assert.deepEqual(wb.watch,['sh000001']);assert.equal(wb.layout.theme,'night');assert.equal(wb.notes.n1,'my note');assert(!('empty' in wb.notes));assert.equal(wb.research[0].id,'q3');
+assert.throws(()=>Desk.cleanWorkspaceBackup([]),/JSON 对象/);
+assert.throws(()=>Desk.cleanWorkspaceBackup({unknownField:123}),/未识别/);
+console.log('Desk checks passed: dated baselines, truthful gaps, 45-date archive, source revisions, quote vs daily comparisons, immutable evidence, version history and backup import.');

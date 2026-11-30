@@ -54,6 +54,13 @@ class HealthTests(unittest.TestCase):
             with self.assertRaises(DataInvalid):validate_quote([{**quote(),**changes}],NOW)
         newer=quote(time='2026-10-20T08:15:00Z')
         with self.assertRaises(DataInvalid):validate_quote([quote()],NOW,newer)
+        friday_close=quote(code='fxEURUSD',time='2026-10-18T21:59:50+00:00')
+        jittered=quote(code='fxEURUSD',time='2026-10-18T21:56:10+00:00')
+        jittered['price']=99.5
+        kept,issues=validate_quote([jittered],NOW,friday_close)
+        self.assertEqual(kept[0]['quote_at'],'2026-10-18T21:59:50+00:00')
+        self.assertEqual(kept[0]['price'],100)
+        self.assertTrue(any('轻微节点差异' in x for x in issues))
 
     def test_news_age_timestamp_and_provenance(self):
         old=news();old[0]['published_at']='2023-01-01T00:00:00Z'

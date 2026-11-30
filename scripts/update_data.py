@@ -398,7 +398,7 @@ def collect_dashboard(previous,now):
     dates=[s.get('last_success') for s in quotes if s.get('last_success')]
     result['sources'].append({'id':'markets','status':'ok' if all(s['status']=='ok' for s in quotes) else 'error',
         'mode':'backup' if any(s['mode']=='backup' for s in quotes) else 'primary',
-        'last_success':min(dates) if len(dates)==len(NAMES) else None,'checked_at':now,'count':sum(s['status']=='ok' for s in quotes),
+        'last_success':min(dates) if quotes and len(dates)==len(quotes) else None,'checked_at':now,'count':sum(s['status']=='ok' for s in quotes),
         'error':'部分指数报价暂不可用，已逐项标明' if any(s['status']!='ok' for s in quotes) else None,'aggregate':True})
     unique={};priority={'headline':3,'flash':2,'search':1}
     for row in result['news']:
@@ -428,7 +428,7 @@ def main():
     path.parent.mkdir(exist_ok=True)
     # Atomic replacement prevents a partially-written snapshot becoming a published success.
     temporary=path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False)+'\n')
+    temporary.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n')
     temporary.replace(path)
     print(f"Snapshot: {len(result['markets'])} markets, {len(result['news'])} headlines, {len(result['calendar'])} calendar events",flush=True)
 

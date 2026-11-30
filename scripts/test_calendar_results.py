@@ -53,6 +53,17 @@ class ResultTests(unittest.TestCase):
         with self.assertRaises(DataInvalid):
             parse_results(payload([record(showTime='not-a-date')]), NOW)
 
+    def test_isolated_premature_actual_is_cleared_with_warning_without_dropping_batch(self):
+        batch = [record(id=f'ok-{i}') for i in range(12)] + [record(id='early-1', showTime='2026-10-21 18:00:00', publishedValue='5.5')]
+        rows = parse_results(payload(batch), NOW)
+        self.assertEqual(len(rows), 13)
+        early = next(r for r in rows if r['provider_event_id'] == 'early-1')
+        self.assertIsNone(early['actual'])
+        self.assertIn('已忽略 1 条', early['component_warning'])
+        cleaned, warnings = validate_calendar(rows, NOW)
+        self.assertEqual(len(cleaned), 13)
+        self.assertTrue(any('已忽略 1 条' in w for w in warnings))
+
     def test_recent_history_is_kept_but_expired_records_are_removed(self):
         rows = parse_results(payload([record(), record(id='old', showTime='2026-08-20 09:30:00')]), NOW)
         cleaned, _ = validate_calendar(rows, NOW)

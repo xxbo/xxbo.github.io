@@ -23,9 +23,53 @@ function filteredNews(){let pool=state.view==='saved'?Object.values(state.saved)
 function renderNews(){const items=filteredNews();const sortHost=$('#news-sort');if(sortHost){sortHost.hidden=state.view==='saved';sortHost.value=readingStore().sort;}$('#news-total').textContent=items.length+' 条线索';$('#saved-count').textContent=Object.keys(state.saved).length;if(typeof syncSavedBadges==='function')syncSavedBadges();$('#news-title').innerHTML=state.view==='saved'?'我的收藏':state.view==='overview'?'继续浏览':'值得关注';$('#news-list').innerHTML=items.length?items.slice(0,state.view==='overview'?3:state.limit).map((n,i)=>`<article class="news-item ${state.read[n.id]?'read':''}"><div class="news-number">${String(i+1).padStart(2,'0')}</div><div><div class="news-meta"><span class="tag ${esc(n.category)}">${esc(n.category)}</span><span>·</span><span>${esc(n.source)}</span><span>·</span>${n.selection?`<span class="selection-label">${esc(n.selection)}</span><span>·</span>`:''}<time title="${esc(fmt(n.published_at))}">${esc(relative(n.published_at))}</time></div><a class="news-title" data-open="${esc(n.id)}" href="${articleRoute(n)}">${esc(n.title)}</a>${n.summary?`<p class="news-excerpt">${esc(n.summary)}</p>`:''}${newsContext(n)}${readingNewsReason(n)}<div class="news-bottom"><span>浮窗阅读 →</span><button data-read="${esc(n.id)}">${state.read[n.id]?'已读 ✓':'标记已读'}</button></div></div><button class="bookmark ${state.saved[n.id]?'saved':''}" data-save="${esc(n.id)}" aria-label="${state.saved[n.id]?'取消收藏':'收藏'}：${esc(n.title)}" aria-pressed="${!!state.saved[n.id]}">${state.saved[n.id]?'◆':'◇'}</button></article>`).join(''):`<div class="empty"><p>${state.view==='saved'?'还没有收藏的新闻。点击新闻右侧的 ◇，留待稍后阅读。':'暂无符合条件的新闻。可以切换分类或清除筛选。'}</p>${!(state.data.news||[]).length?'<a href="https://finance.eastmoney.com/" target="_blank" rel="noopener noreferrer">先到东方财富查看资讯 ↗</a>':''}</div>`;$('#load-more').hidden=items.length<=(state.view==='overview'?3:state.limit);$('#load-more').textContent=state.view==='overview'?'去新闻雷达继续阅读 →':'查看更多新闻 ↓';}
 function renderCalendar(){renderCalendarSidebar();}
 function renderStatus(){renderDataHealth();renderLiveQuoteStatus();}
-function render(){renderHeadlines();renderMarkets();renderWatch();renderNews();renderCalendar();renderStatus();renderHomeOverview();if(typeof renderRoute==='function')renderRoute(false);}
-async function load(){const button=$('#refresh');button.disabled=true;try{if(liveQuoteTask)await liveQuoteTask;const res=await fetch('./data/dashboard.json?t='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);const data=await res.json();if(!Array.isArray(data.news)||!Array.isArray(data.markets))throw new Error('数据格式错误');state.data=data;state.loaded=true;applyLayout();render();if(!state.visitRecorded){persist('briefVisit',deskSnapshot());state.visitRecorded=true;}await Promise.allSettled([refreshAQuotes(),refreshMinuteCharts()]);return true;}catch(e){$('#data-notice').textContent='暂时无法读取快照，请稍后刷新。'+e.message;renderNews();if(state.loaded)await refreshAQuotes();return false;}finally{button.disabled=false;}}
-function setView(view){state.view=view;state.limit=12;document.body.classList.toggle('home-reading',view==='overview');document.body.classList.toggle('feed-home',view==='overview');document.querySelectorAll('.daily-only').forEach(e=>e.hidden=view!=='overview');const labels={overview:'今日动态',news:'新闻雷达',watch:'我的自选',saved:'收藏夹'};document.querySelectorAll('.nav').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);b.setAttribute('aria-current',b.dataset.view===view?'page':'false');});$('#view-label').textContent=labels[view];$('#page-title').textContent=labels[view];$('#market-section').hidden=view==='news'||view==='saved';$('#headlines-section').hidden=view!=='overview';document.querySelector('.news-tiers').hidden=view==='saved';document.body.classList.toggle('watch-mode',view==='watch');if(view==='overview')renderHomeOverview();syncNavigation(view);renderMarkets();renderNews();window.scrollTo({top:0,behavior:'smooth'});}
+function syncSavedCount(){const el=$('#saved-count');if(el)el.textContent=Object.keys(state.saved).length;if(typeof syncSavedBadges==='function')syncSavedBadges();}
+function render(){syncSavedCount();renderStatus();if(state.view==='overview'){renderHomeOverview();}else{renderHeadlines();renderMarkets();renderWatch();renderNews();renderCalendar();renderHomeOverview();}if(typeof renderRoute==='function')renderRoute(false);}
+function mergeRuntimeMarkets(nextData,prevData){
+ if(!prevData?.markets?.length||!nextData?.markets?.length)return nextData;
+ const prevMap=new Map(prevData.markets.map(m=>[m.id,m]));
+ return {...nextData,markets:nextData.markets.map(m=>{const old=prevMap.get(m.id);if(!old)return m;let merged=m;if(old.live_quote&&(!m.quote_at||Date.parse(old.quote_at)>=Date.parse(m.quote_at)))merged={...merged,price:old.price,change:old.change,change_pct:old.change_pct,quote_time:old.quote_time,quote_at:old.quote_at,source:old.source,fetched_at:old.fetched_at,live_quote:true};if(old.intraday?.runtime)merged={...merged,intraday:old.intraday};return merged;})};
+}
+async function hydrateFullSnapshot(stamp){
+ try{
+  const res=await fetch('./data/dashboard.json?t='+stamp,{cache:'no-store'});
+  if(!res.ok)return false;
+  const full=await res.json();
+  if(!Array.isArray(full.news)||!Array.isArray(full.markets))return false;
+  state.data=mergeRuntimeMarkets(full,state.data);
+  if(!state.visitRecorded){persist('briefVisit',deskSnapshot());state.visitRecorded=true;}
+  renderStatus();
+  const rail=document.getElementById('feed-side-rail');if(rail&&typeof feedSideRailMarkup==='function')rail.outerHTML=feedSideRailMarkup();
+  if(typeof hydrateActiveReader==='function')hydrateActiveReader();
+  if(typeof renderRoute==='function'&&(location.hash&&location.hash!=='#/overview'&&location.hash!=='#/'))renderRoute(false);
+  else if(typeof refreshSplitReader==='function')refreshSplitReader();
+  return true;
+ }catch{return false;}
+ finally{state.hydrationTask=null;}
+}
+async function load(forceFull=false){
+ const button=$('#refresh');button.disabled=true;
+ const stamp=Date.now(),onHome=!location.hash||location.hash==='#/overview'||location.hash==='#/';
+ try{
+  if(liveQuoteTask)await liveQuoteTask;
+  let res=null;
+  if(!forceFull&&!state.loaded&&onHome){
+   try{const coreRes=await fetch('./data/dashboard-core.json?t='+stamp,{cache:'no-store'});if(coreRes.ok)res=coreRes;}catch{}
+  }
+  if(!res)res=await fetch('./data/dashboard.json?t='+stamp,{cache:'no-store'});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const data=await res.json();
+  if(!Array.isArray(data.news)||!Array.isArray(data.markets))throw new Error('数据格式错误');
+  state.data=mergeRuntimeMarkets(data,state.data);state.loaded=true;
+  applyLayout();render();
+  if(data.core_only){state.hydrationTask=hydrateFullSnapshot(stamp);}
+  else if(!state.visitRecorded){persist('briefVisit',deskSnapshot());state.visitRecorded=true;}
+  await Promise.allSettled([refreshAQuotes(),refreshMinuteCharts()]);
+  return true;
+ }catch(e){$('#data-notice').textContent='暂时无法读取快照，请稍后刷新。'+e.message;if(state.view!=='overview')renderNews();if(state.loaded)await refreshAQuotes();return false;}
+ finally{button.disabled=false;}
+}
+function setView(view){state.view=view;state.limit=12;document.body.classList.toggle('home-reading',view==='overview');document.body.classList.toggle('feed-home',view==='overview');document.querySelectorAll('.daily-only').forEach(e=>e.hidden=view!=='overview');const labels={overview:'今日动态',news:'新闻雷达',watch:'我的自选',saved:'收藏夹'};document.querySelectorAll('.nav').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);b.setAttribute('aria-current',b.dataset.view===view?'page':'false');});$('#view-label').textContent=labels[view];$('#page-title').textContent=labels[view];$('#market-section').hidden=view==='news'||view==='saved';$('#headlines-section').hidden=view!=='overview';document.querySelector('.news-tiers').hidden=view==='saved';document.body.classList.toggle('watch-mode',view==='watch');syncNavigation(view);syncSavedCount();if(view==='overview'){renderHomeOverview();}else{renderMarkets();renderWatch();renderNews();renderCalendar();}window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view==='news'?'#/news/全部':'#/'+b.dataset.view)));
 document.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>navigate('#/news/'+encodeURIComponent(b.dataset.category))));
 document.querySelectorAll('[data-tier]').forEach(b=>b.addEventListener('click',()=>{state.tier=b.dataset.tier;state.limit=12;document.querySelectorAll('[data-tier]').forEach(x=>{x.classList.toggle('selected',x===b);x.setAttribute('aria-pressed',String(x===b));});renderNews();}));
@@ -33,7 +77,7 @@ $('#news-sort').addEventListener('change',e=>{readingStore().sort=e.target.value
 $('#search').addEventListener('input',()=>{state.limit=12;renderNews();});$('#unread').addEventListener('change',renderNews);$('#group-events').addEventListener('change',()=>{state.limit=12;renderNews();});$('#load-more').addEventListener('click',()=>{if(state.view==='overview'){navigate('#/news/全部');return;}state.limit+=12;renderNews();});
 $('#news-list').addEventListener('click',e=>{const save=e.target.closest('[data-save]'),read=e.target.closest('[data-read]'),open=e.target.closest('[data-open]');const n=[...(state.data.news||[]),...Object.values(state.saved)].find(n=>n.id===(save?.dataset.save||read?.dataset.read||open?.dataset.open));if(!n)return;if(save){if(state.saved[n.id])delete state.saved[n.id];else state.saved[n.id]=n;persist('saved',state.saved);readingUpdated();renderNews();}if(read||open){if(read&&state.read[n.id])delete state.read[n.id];else state.read[n.id]=true;persist('read',state.read);if(read)renderNews();else{const article=open.closest('article');article?.classList.add('read');const rb=article?.querySelector('[data-read]');if(rb)rb.textContent='已读 ✓';}}});
 $('#edit-watch').addEventListener('click',()=>{$('#watch-editor').hidden=!$('#watch-editor').hidden;});$('#save-watch').addEventListener('click',()=>{state.watch=[...document.querySelectorAll('#watch-options input:checked')].map(i=>i.value);persist('watch',state.watch);renderWatch();$('#watch-editor').hidden=true;renderHomeOverview();toast('自选已保存到当前浏览器');});
-$('#source-button').addEventListener('click',()=>navigate('#/health'));$('#close-sources').addEventListener('click',()=>$('#sources-dialog').close());$('#sources-dialog').addEventListener('click',e=>{if(e.target===$('#sources-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});$('#refresh').addEventListener('click',async()=>{const ok=await load();const report=state.liveQuotesReport;toast(report?.rows.length?`A股 ${report.freshCount}/3 项覆盖当前时段 · 资讯快照 ${fmt(state.data.generated_at)}`:ok?'已读取快照；A股直连暂未成功':'读取失败，保留当前数据');});
+$('#source-button').addEventListener('click',()=>navigate('#/health'));$('#close-sources').addEventListener('click',()=>$('#sources-dialog').close());$('#sources-dialog').addEventListener('click',e=>{if(e.target===$('#sources-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});$('#refresh').addEventListener('click',async()=>{const ok=await load(true);const report=state.liveQuotesReport;toast(report?.rows.length?`A股 ${report.freshCount}/3 项覆盖当前时段 · 资讯快照 ${fmt(state.data.generated_at)}`:ok?'已读取快照；A股直连暂未成功':'读取失败，保留当前数据');});
 function renderLiveQuoteStatus(){
  const feedClock=$('#feed-quote-clock');if(feedClock)feedClock.textContent=feedRegion!=='A股'?'分时截至时间见各图 · '+feedRegion:state.liveQuotesBusy?'A股直连更新中':state.liveQuotesReport?`A股直连 ${state.liveQuotesReport.freshCount}/3 · ${fmt(state.liveQuotesReport.at)}`:'快照 '+fmt(state.data.generated_at);
  const el=$('#market-live-status');if(!el)return;

@@ -1,6 +1,6 @@
 /* News-only artifact selection, provenance and legacy game URL compatibility. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
-const {DASHBOARD,stageDashboard,assemble}=require('./site_artifacts.cjs'),{select}=require('./select_publication.cjs');
+const {DASHBOARD,buildCoreSnapshot,stageDashboard,assemble}=require('./site_artifacts.cjs'),{select}=require('./select_publication.cjs');
 const SHA=c=>c.repeat(40),context={repo:{owner:'xxbo',repo:'xxbo.github.io'}};
 const run=(id,c,date,extra={})=>({id,head_sha:SHA(c),created_at:date,conclusion:'success',head_branch:'main',head_repository:{full_name:'xxbo/xxbo.github.io'},event:'push',...extra});
 function api(runs,artifact={name:'dashboard-public',expired:false}){return {rest:{actions:{listWorkflowRuns:async args=>{assert.equal(args.workflow_id,'refresh-dashboard.yml');return{data:{workflow_runs:runs}};},listWorkflowRunArtifacts:async()=>({data:{artifacts:artifact?[artifact]:[]}})}}};}
@@ -11,12 +11,18 @@ function api(runs,artifact={name:'dashboard-public',expired:false}){return {rest
  assert.deepEqual(await select({github:api([older,untrusted,valid]),context}),{dashboard_sha:SHA('b'),dashboard_run_id:'2'});
  await assert.rejects(select({github:api([valid],null),context}),/missing or expired/);
  await assert.rejects(select({github:api([valid],{name:'dashboard-public',expired:true}),context}),/missing or expired/);
+ const realFull=JSON.parse(fs.readFileSync('data/dashboard.json','utf8')),coreSnap=buildCoreSnapshot(realFull);
+ assert.equal(coreSnap.core_only,true);
+ assert(JSON.stringify(coreSnap).length<JSON.stringify(realFull).length*0.2,'core snapshot must be >80% smaller than full snapshot');
+ assert(coreSnap.news.every(n=>!('reader_text' in n)&&(n.images?.length||0)<=1));
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'news-only-'));
  try{
   const source=path.join(temp,'source'),snapshot=path.join(temp,'snapshot'),target=path.join(temp,'site'),meta={kind:'dashboard',schemaVersion:2,source:SHA('b'),runId:'2'};
-  for(const file of DASHBOARD){fs.mkdirSync(path.dirname(path.join(source,file)),{recursive:true});fs.writeFileSync(path.join(source,file),file);}
+  for(const file of DASHBOARD){fs.mkdirSync(path.dirname(path.join(source,file)),{recursive:true});fs.writeFileSync(path.join(source,file),file==='data/dashboard.json'?JSON.stringify({generated_at:'2026-11-10T00:00:00Z',markets:[],news:[{id:'n1',title:'T',kind:'headline',reader_text:'long body'}],events:[],calendar:[],sources:[]}):file);}
   stageDashboard(source,snapshot,meta);assemble(snapshot,target,{dashboard:{sha:SHA('b'),runId:'2'}});
   assert.equal(fs.readFileSync(path.join(target,'rail/index.html'),'utf8'),'rail/index.html');
+  const assembledCore=JSON.parse(fs.readFileSync(path.join(target,'data/dashboard-core.json'),'utf8'));
+  assert.equal(assembledCore.core_only,true);assert(!('reader_text' in assembledCore.news[0]));
   assert(!fs.existsSync(path.join(target,'rail/ui.js')));assert(!fs.existsSync(path.join(target,'rust')));
   assert.equal(JSON.parse(fs.readFileSync(path.join(target,'deployment.json'))).game.repository,'xxbo/rail-city');
   assert.throws(()=>assemble(snapshot,target,{dashboard:{sha:SHA('b'),runId:'2'}}),/empty/);
@@ -32,5 +38,7 @@ function api(runs,artifact={name:'dashboard-public',expired:false}){return {rest
  const news=fs.readFileSync('.github/workflows/refresh-dashboard.yml','utf8'),publish=fs.readFileSync('.github/workflows/publish-site.yml','utf8');
  assert(!fs.existsSync('.github/workflows/rail-game.yml'));assert(!fs.existsSync('rust'));assert.deepEqual(fs.readdirSync('rail'),['index.html']);
  assert(!news.includes('rustup')&&!news.includes('run_rail_tests'));assert(!publish.includes('game_sha')&&!publish.includes('Update rail game'));assert(publish.includes("workflows: ['Refresh dashboard']"));
- console.log('News-only publication: trusted latest dashboard, required v2 provenance, missing/expired artifact rejection, no game dependency and same-origin query/hash redirect passed.');
+ assert(publish.includes('prepare:')&&publish.includes('deploy:')&&publish.includes('needs: prepare'),'Pages upload and deploy must run in separate jobs to avoid artifact list race');
+ assert(!news.includes("node-version: '20'")&&!publish.includes("node-version: '20'")&&!publish.includes('deploy-pages@v4')&&!publish.includes('upload-pages-artifact@v3'));
+ console.log('News-only publication: trusted latest dashboard, required v2 provenance, dual-job Pages deploy, missing/expired artifact rejection, no game dependency and same-origin query/hash redirect passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

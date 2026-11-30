@@ -7,7 +7,7 @@
     "start": "node server.ts",
     "build": "tsc --noEmit && node scripts/run_dashboard_tests.cjs",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/server-routes.test.ts && node scripts/run_dashboard_tests.cjs"
+    "test": "node --test src/server-routes.test.ts && node scripts/run_dashboard_tests.cjs && node scripts/test_site_publication.cjs"
   },
   "dependencies": {
     "@types/express": "^5.0.6",

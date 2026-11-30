@@ -49,6 +49,20 @@ function openEventReader(event,options={}){
  document.querySelector('#reader-close').focus({preventScroll:true});
  renderTopicsHome();
 }
+function hydrateActiveReader(){
+ if(!readerDialog.open||!readerCurrent)return;
+ if(readerCurrent.type==='article'&&readerArticle){
+  const full=newsById(readerArticle.id);
+  if(full&&(full.reader_text||full.images?.length)){
+   readerArticle=full;recentArticles[full.id]=full;
+   const bodyEl=document.querySelector('#reader-content .reader-body');
+   if(bodyEl)bodyEl.innerHTML=readerBody(full);
+  }
+ }else if(readerCurrent.type==='event'){
+  const fullEvent=trackedEvent(readerCurrent.id);
+  if(fullEvent){const scroll=readerScrollPosition();document.querySelector('#reader-content').innerHTML=eventDossier(fullEvent,true);scrollReaderTo(scroll);}
+ }
+}
 document.addEventListener('click',e=>{
  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.target.closest('[data-event-permalink]'))return;
  const a=e.target.closest('a[href^="#/events/"]');if(!a)return;

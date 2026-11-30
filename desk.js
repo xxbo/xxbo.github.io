@@ -27,6 +27,56 @@ const Desk=(()=>{
  function cleanResearch(raw){const list=Array.isArray(raw)?raw:[];return list.filter(x=>x&&typeof x.id==='string'&&typeof x.title==='string').slice(0,20).map(x=>({...x,title:x.title.slice(0,120),topic:typeof x.topic==='string'?x.topic:'ai',keywords:(Array.isArray(x.keywords)?x.keywords:[]).filter(v=>typeof v==='string').slice(0,12),evidence:(Array.isArray(x.evidence)?x.evidence:[]).filter(e=>e&&typeof e.id==='string'&&typeof e.title==='string').slice(0,30),versions:(Array.isArray(x.versions)?x.versions:[]).slice(-30),reviews:(Array.isArray(x.reviews)?x.reviews:[]).slice(-30)}));}
  function revise(item,fields,at,snapshot){const changed=['title','hypothesis','verify','invalidate','topic','due'].some(k=>(item[k]||'')!==(fields[k]||''))||JSON.stringify(item.keywords||[])!==JSON.stringify(fields.keywords||[]);if(!changed)return item;const version={at,title:fields.title,hypothesis:fields.hypothesis,verify:fields.verify,invalidate:fields.invalidate,topic:fields.topic,keywords:fields.keywords,due:fields.due,snapshot};return {...item,...fields,updated_at:at,versions:[...(item.versions||[]),version].slice(-30)};}
  function pin(item,evidence){if((item.evidence||[]).some(x=>x.id===evidence.id))return {item,reason:'duplicate'};if((item.evidence||[]).length>=30)return {item,reason:'limit'};return {item:{...item,evidence:[...(item.evidence||[]),evidence],updated_at:evidence.captured_at},reason:'added'};}
- return {time,day,capture,archive,baseline,compare,cleanResearch,revise,pin};
+ function mergeResearch(existing,payload){
+  const rawList=Array.isArray(payload)?payload:Array.isArray(payload?.questions)?payload.questions:Array.isArray(payload?.research)?payload.research:null;
+  if(!rawList)throw new Error('备份文件缺少有效的研究问题列表');
+  const current=cleanResearch(existing),incoming=cleanResearch(rawList);
+  const map=new Map(current.map(q=>[q.id,q]));
+  let added=0,updated=0;
+  for(const q of incoming){
+   const old=map.get(q.id);
+   if(!old){map.set(q.id,q);added++;continue;}
+   const evMap=new Map((old.evidence||[]).map(e=>[e.id,e]));for(const e of q.evidence||[])if(!evMap.has(e.id))evMap.set(e.id,e);
+   const verMap=new Map((old.versions||[]).map(v=>[(v.at||'')+'|'+(v.title||''),v]));for(const v of q.versions||[])verMap.set((v.at||'')+'|'+(v.title||''),v);
+   const revMap=new Map((old.reviews||[]).map(r=>[(r.at||'')+'|'+(r.note||'').slice(0,40),r]));for(const r of q.reviews||[])revMap.set((r.at||'')+'|'+(r.note||'').slice(0,40),r);
+   const newer=(time(q.updated_at||q.created_at)||0)>=(time(old.updated_at||old.created_at)||0)?q:old;
+   map.set(q.id,{...old,...newer,evidence:[...evMap.values()].slice(0,30),versions:[...verMap.values()].sort((a,b)=>(time(a.at)||0)-(time(b.at)||0)).slice(-30),reviews:[...revMap.values()].sort((a,b)=>(time(a.at)||0)-(time(b.at)||0)).slice(-30)});
+   updated++;
+  }
+  const merged=cleanResearch([...map.values()].sort((a,b)=>(time(b.updated_at||b.created_at)||0)-(time(a.updated_at||a.created_at)||0)));
+  return {items:merged,added,updated,total:merged.length};
+ }
+ function cleanWorkspaceBackup(payload,{readingClean,topicValid}={}){
+  if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new Error('备份格式无效：需要 JSON 对象');
+  const out={};
+  if(Array.isArray(payload.watch))out.watch=[...new Set(payload.watch.filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{2,24}$/.test(x)))].slice(0,22);
+  if(Array.isArray(payload.followedTopics))out.followedTopics=[...new Set(payload.followedTopics.filter(x=>typeof x==='string'&&(!topicValid||topicValid(x))))];
+  if(payload.saved&&typeof payload.saved==='object'&&!Array.isArray(payload.saved)){
+   out.saved=Object.fromEntries(Object.entries(payload.saved).filter(([k,v])=>k.length<180&&v&&typeof v==='object'&&typeof v.id==='string'&&typeof v.title==='string').slice(0,500).map(([k,v])=>[k,{...v,id:v.id.slice(0,180),title:String(v.title).slice(0,300)}]));
+  }
+  if(payload.read&&typeof payload.read==='object'&&!Array.isArray(payload.read)){
+   out.read=Object.fromEntries(Object.entries(payload.read).filter(([k,v])=>k.length<180&&v===true).slice(-2000));
+  }
+  if(payload.notes&&typeof payload.notes==='object'&&!Array.isArray(payload.notes)){
+   out.notes=Object.fromEntries(Object.entries(payload.notes).filter(([k,v])=>k.length<180&&typeof v==='string'&&v.trim()).slice(0,500).map(([k,v])=>[k,v.slice(0,10000)]));
+  }
+  if(payload.eventFollows&&typeof payload.eventFollows==='object'&&!Array.isArray(payload.eventFollows)){
+   out.eventFollows=Object.fromEntries(Object.entries(payload.eventFollows).filter(([k,v])=>k.length<180&&v&&typeof v==='object'&&typeof v.id==='string'&&typeof v.title==='string'&&Array.isArray(v.articles)).slice(0,50));
+  }
+  if(payload.eventSeen&&typeof payload.eventSeen==='object'&&!Array.isArray(payload.eventSeen)){
+   out.eventSeen=Object.fromEntries(Object.entries(payload.eventSeen).filter(([k,v])=>k.length<180&&typeof v==='string'&&time(v)!==null).slice(-1500));
+  }
+  if(payload.readingProfile&&typeof payload.readingProfile==='object'&&readingClean)out.readingProfile=readingClean(payload.readingProfile);
+  if(payload.layout&&typeof payload.layout==='object'){
+   out.layout={theme:['clear','paper','blue','night'].includes(payload.layout.theme)?payload.layout.theme:'clear',density:payload.layout.density==='compact'?'compact':'comfortable',readerFont:[16,17,18,19,20,21,22].includes(payload.layout.readerFont)?payload.layout.readerFont:18};
+  }
+  if(payload.deskPreferences&&typeof payload.deskPreferences==='object'){
+   out.deskPreferences={mode:['quick','full','research'].includes(payload.deskPreferences.mode)?payload.deskPreferences.mode:'quick',compare:['visit','day','week'].includes(payload.deskPreferences.compare)?payload.deskPreferences.compare:'visit'};
+  }
+  if(Array.isArray(payload.research)||Array.isArray(payload.questions))out.research=cleanResearch(payload.research||payload.questions);
+  if(!Object.keys(out).length)throw new Error('备份中未识别到可恢复的观潮本机数据字段');
+  return out;
+ }
+ return {time,day,capture,archive,baseline,compare,cleanResearch,revise,pin,mergeResearch,cleanWorkspaceBackup};
 })();
 if(typeof module!=='undefined')module.exports=Desk;

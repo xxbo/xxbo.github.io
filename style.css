@@ -3,14 +3,14 @@
    Four high-contrast accessible palettes + unified workspace chrome
    ========================================================================== */
 
-:root,[data-theme="clear"]{color-scheme:light;--bg:#f1f4f8;--paper:#ffffff;--surface-soft:#e9eef5;--ink:#142235;--muted:#45566b;--accent:#174eb6;--green:#086b4e;--red:#b42332;--warning:#805000;--line:#ccd5e1;--line-strong:#8193ac;--side:#14283d;--hero:#142f4d;--hero-raised:#284966;--on-hero:#ffffff;--on-hero-muted:#dbe7f4;--chart-grid:#bac8d8}
-[data-theme="paper"]{color-scheme:light;--bg:#f2ede3;--paper:#fffcf5;--surface-soft:#eae2d2;--ink:#2d271e;--muted:#625441;--accent:#70461c;--green:#246134;--red:#ac2830;--warning:#79500c;--line:#d4c7b1;--line-strong:#98856b;--side:#342c23;--hero:#423523;--hero-raised:#5c4c36;--on-hero:#fffaf0;--on-hero-muted:#eee0c7;--chart-grid:#c7b99e}
-[data-theme="blue"]{color-scheme:light;--bg:#eaf1f8;--paper:#f9fcff;--surface-soft:#dce8f4;--ink:#102e46;--muted:#3d5b72;--accent:#095c94;--green:#00684c;--red:#b2253a;--warning:#7d4c00;--line:#b9cedf;--line-strong:#6f91ac;--side:#102b44;--hero:#123d5b;--hero-raised:#285874;--on-hero:#ffffff;--on-hero-muted:#d7eafa;--chart-grid:#adc4d8}
-[data-theme="night"]{color-scheme:dark;--bg:#0c1421;--paper:#142136;--surface-soft:#1e3049;--ink:#f0f5fc;--muted:#bdcce0;--accent:#99c5ff;--green:#6cddbb;--red:#ff9ba6;--warning:#f3cb80;--line:#3e526f;--line-strong:#7792b3;--side:#0c1829;--hero:#102b43;--hero-raised:#294862;--on-hero:#f6f9ff;--on-hero-muted:#c5d9ef;--chart-grid:#425b79}
+:root,[data-theme="clear"]{color-scheme:light;--bg:#f1f4f8;--paper:#ffffff;--surface-soft:#e9eef5;--ink:#142235;--muted:#45566b;--accent:#174eb6;--green:#086b4e;--red:#b42332;--warning:#805000;--line:#ccd5e1;--line-strong:#8193ac;--side:#14283d;--hero:#142f4d;--hero-raised:#284966;--on-hero:#ffffff;--on-hero-muted:#dbe7f4;--chart-grid:#bac8d8;--chart-ref:#8fa0b5;--chart-ma5:#b4690e;--chart-ma20:#0f766e;--chart-ma60:#0369a1}
+[data-theme="paper"]{color-scheme:light;--bg:#f2ede3;--paper:#fffcf5;--surface-soft:#eae2d2;--ink:#2d271e;--muted:#625441;--accent:#70461c;--green:#246134;--red:#ac2830;--warning:#79500c;--line:#d4c7b1;--line-strong:#98856b;--side:#342c23;--hero:#423523;--hero-raised:#5c4c36;--on-hero:#fffaf0;--on-hero-muted:#eee0c7;--chart-grid:#c7b99e;--chart-ref:#9b8b73;--chart-ma5:#9a5b13;--chart-ma20:#1f6f5c;--chart-ma60:#1d5e7a}
+[data-theme="blue"]{color-scheme:light;--bg:#eaf1f8;--paper:#f9fcff;--surface-soft:#dce8f4;--ink:#102e46;--muted:#3d5b72;--accent:#095c94;--green:#00684c;--red:#b2253a;--warning:#7d4c00;--line:#b9cedf;--line-strong:#6f91ac;--side:#102b44;--hero:#123d5b;--hero-raised:#285874;--on-hero:#ffffff;--on-hero-muted:#d7eafa;--chart-grid:#adc4d8;--chart-ref:#829eb8;--chart-ma5:#a86408;--chart-ma20:#0d746b;--chart-ma60:#1d4ed8}
+[data-theme="night"]{color-scheme:dark;--bg:#0c1421;--paper:#142136;--surface-soft:#1e3049;--ink:#f0f5fc;--muted:#bdcce0;--accent:#99c5ff;--green:#6cddbb;--red:#ff9ba6;--warning:#f3cb80;--line:#3e526f;--line-strong:#7792b3;--side:#0c1829;--hero:#102b43;--hero-raised:#294862;--on-hero:#f6f9ff;--on-hero-muted:#c5d9ef;--chart-grid:#425b79;--chart-ref:#5c7699;--chart-ma5:#f4bf58;--chart-ma20:#4fd1c5;--chart-ma60:#63b3ed}
 
 :root {
-  --font: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --sidebar-w: 236px;
   --topbar-h: 56px;
   --radius-sm: 6px;
@@ -3983,5 +3983,228 @@ body.density-compact .global-market-card {
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   Interactive SVG Chart Readout & Command Palette (Cmd+K / /)
+   ========================================================================== */
+.chart-interactive {
+  position: relative;
+}
+
+.chart-interactive svg {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chart-readout {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.chart-readout.is-active {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.cmd-trigger:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.cmd-trigger kbd,
+.command-foot kbd,
+.cmd-esc {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.command-dialog {
+  width: min(580px, calc(100vw - 24px));
+  max-height: min(76dvh, 560px);
+  margin: 10vh auto auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+
+.command-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.command-dialog::backdrop {
+  background: rgba(12, 20, 33, 0.42);
+  backdrop-filter: blur(2px);
+}
+
+.command-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.command-head svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+#command-input {
+  flex: 1;
+  border: 0;
+  padding: 4px 2px;
+  background: transparent;
+  font-size: 15px;
+  color: var(--ink);
+  outline: none;
+}
+
+.command-results {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.command-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.command-item:hover,
+.command-item.is-active {
+  background: var(--surface-soft);
+}
+
+.command-item-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.command-group {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.command-item strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-item small {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 44%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.command-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .cmd-trigger span,
+  .cmd-trigger kbd {
+    display: none;
+  }
+
+  .cmd-trigger {
+    padding: 6px 8px;
+  }
+
+  .command-dialog {
+    margin-top: 4vh;
+    max-height: 82dvh;
+  }
+
+  .command-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .command-item small {
+    max-width: 100%;
+  }
+
+  .command-foot {
+    display: none;
   }
 }

@@ -67,6 +67,14 @@ async function check(snapshot){
   const market=snapshot.markets?.find(m=>m.asset_class!=='rates');
   if(market){context.panelMarket=market.id;vm.runInContext("openSplitRoute('#/markets/'+panelMarket+'/technical')",context);assert(element('#reader-content').innerHTML.includes('相对强弱'));vm.runInContext("handleDetailClick({target:{closest:s=>s==='[data-tech-overlay]'?{dataset:{techOverlay:'boll'}}:null}})",context);assert(element('#reader-content').innerHTML.includes('布林带叠加'));assert.equal(context.location.hash,'#/overview');}
   if(snapshot.calendar?.length){context.panelCalendar=snapshot.calendar[0].id;vm.runInContext("openSplitRoute('#/calendar/'+encodeURIComponent(panelCalendar))",context);assert(element('#reader-content').innerHTML.includes('经济日历'));vm.runInContext('readerBack()',context);assert(vm.runInContext('readerCurrent.type==="route"||readerCurrent.type==="article"',context));}
+  assert.equal(vm.runInContext('splitRouteSupported("#/global")',context),false,'top-level boards must navigate full page rather than cramming into split panel');
+  assert.equal(vm.runInContext('splitRouteSupported("#/changes")',context),false);
+  assert.equal(vm.runInContext('splitRouteSupported("#/markets/sh000001/technical")',context),true);
+  if(market){assert(element('#reader-content').innerHTML.includes('data-chart-sync'));assert(element('#reader-content').innerHTML.includes('data-chart-readout'));}
+  const cmdHits=vm.runInContext('CommandPalette.search("全球")',context);
+  assert(cmdHits.some(x=>x.route==='#/global'));
+  const themeHits=vm.runInContext('CommandPalette.search("极夜")',context);
+  assert(themeHits.some(x=>x.id==='theme:night'));
   vm.runInContext('closeSplitReader();readerDialog.close()',context);assert(!vm.runInContext('splitState.active',context));
  }
 
@@ -80,11 +88,14 @@ async function check(snapshot){
   const feedback={dataset:{readingArticle:snapshot.news[0].id,readingAction:'-1'}};
   for(const handler of listeners.click||[])handler({button:0,target:{closest:s=>s==='[data-reading-action]'?feedback:null}});
   assert.equal(Object.values(JSON.parse(storage.get('current:readingProfile')).feedback)[0].value,-1);
-  vm.runInContext("location.hash='#/preferences';renderRoute(false)",context);assert(element('#detail-page').innerHTML.includes('少看这类'));
+  vm.runInContext("location.hash='#/preferences';renderRoute(false)",context);assert(element('#detail-page').innerHTML.includes('少看这类'));assert(element('#detail-page').innerHTML.includes('data-workspace-export'));
+  vm.runInContext('importWorkspaceText(JSON.stringify({format:"guanchao-workspace-v1",watch:["sh000001"],questions:[{id:"q-imp",title:"Imported question"}]}))',context);
+  assert.deepEqual(JSON.parse(storage.get('current:watch')),['sh000001']);
+  assert.equal(JSON.parse(storage.get('current:research'))[0].id,'q-imp');
   const clear={dataset:{readingClear:'all'}};
   for(const handler of listeners.click||[])handler({button:0,target:{closest:s=>s==='[data-reading-clear]'?clear:null}});
   const reset=JSON.parse(storage.get('current:readingProfile'));assert.equal(reset.reads.length,0);assert.equal(Object.keys(reset.feedback).length,0);assert.equal(reset.learning,false);
-  assert.equal(fetchCount,1,'preference actions must not upload data or fetch analytics');
+  assert.equal(fetchCount,1,'preference and local backup actions must not upload data or fetch analytics');
  }
 
 }

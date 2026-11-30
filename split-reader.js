@@ -1,6 +1,6 @@
 'use strict';
 // The same reader becomes a non-modal detail column on the home feed.
-const splitState={active:false,route:null,selectedKey:null,pendingKey:null,anchor:null,anchorTop:0,feedScroll:0,rendering:false};
+const splitState={active:false,route:null,selectedKey:null,pendingKey:null,anchor:null,anchorTop:0,feedScroll:0,rendering:false,pushedHistory:false,closingFromPopstate:false};
 function splitHome(){return !location.hash||location.hash==='#/overview';}
 function splitWide(){return window.matchMedia('(min-width: 1000px)').matches;}
 function splitAnchor(){const cards=[...document.querySelectorAll('#feed-stream>[data-feed-key]')];return cards.find(c=>c.getBoundingClientRect().bottom>140)||null;}
@@ -22,6 +22,9 @@ function presentReader(){
  const first=!splitState.active,wide=splitWide();
  let anchor,top,scroll;
  if(first){anchor=splitAnchor();top=anchor?.getBoundingClientRect().top;scroll=window.scrollY;splitState.anchor=anchor;splitState.anchorKey=anchor?.dataset.feedKey;splitState.anchorTop=top;splitState.feedScroll=scroll;}
+ if(first&&!wide&&typeof history!=='undefined'&&typeof history.pushState==='function'&&!history.state?.guanchaoSplit){
+  try{history.pushState({guanchaoSplit:true},'',location.href);splitState.pushedHistory=true;}catch{}
+ }
  splitState.active=true;document.body.classList.add('split-reading');document.body.classList.remove('reader-open');
  readerDialog.setAttribute('aria-modal','false');
  if(!readerDialog.open)readerDialog.show();
@@ -32,17 +35,14 @@ function presentReader(){
 }
 function readerScrollPosition(){return splitState.active&&!splitWide()?window.scrollY:readerDialog.scrollTop;}
 function scrollReaderTo(top=0){if(splitState.active&&!splitWide())window.scrollTo({top,behavior:'instant'});else readerDialog.scrollTop=top;}
-function splitRouteLabel(path){return ({markets:'行情详情',calendar:'经济日历',global:'全球市场',topics:'关注主线',health:'数据健康',changes:'变化清单',review:'存档与复盘'})[path.split('/')[1]]||'详情';}
-function splitRouteSupported(path){return /^#\/(markets|calendar|global|topics|health|changes|review)(?:\/|$)/.test(path);}
+function splitRouteLabel(path){return ({markets:'行情详情',calendar:'日程详情',topics:'主线详情'})[path.split('/')[1]]||'详情';}
+// Only detail routes open inside the side split panel; top-level boards (#/global, #/changes, #/review, #/calendar) navigate full-page.
+function splitRouteSupported(path){return /^#\/(?:markets|calendar|topics)\/[^/]+/.test(path);}
 function splitRouteBody(path){
  let p;try{p=path.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);}catch{return '';}
  if(p[0]==='markets'){const m=state.data.markets.find(m=>m.id===p[1]);return m?marketPage(m,p[2]||'overview'):'';}
- if(p[0]==='calendar')return calendarDetailPage(p[1]);
- if(p[0]==='global')return globalPage();
- if(p[0]==='topics')return topicsPage(p[1]);
- if(p[0]==='health')return dataHealthPage();
- if(p[0]==='changes')return changesPage();
- if(p[0]==='review')return reviewPage(p[1]);
+ if(p[0]==='calendar'&&p[1])return calendarDetailPage(p[1]);
+ if(p[0]==='topics'&&p[1])return topicsPage(p[1]);
  return '';
 }
 function renderSplitRoute(options={}){
@@ -60,13 +60,19 @@ function refreshSplitReader(){if(splitState.active&&readerCurrent?.type==='route
 function closeSplitReader(){
  if(!splitState.active)return;
  const home=splitHome(),wide=splitWide(),anchor=wide?splitAnchor():splitState.anchor?.isConnected?splitState.anchor:[...document.querySelectorAll('#feed-stream>[data-feed-key]')].find(c=>c.dataset.feedKey===splitState.anchorKey),top=wide?anchor?.getBoundingClientRect().top:splitState.anchorTop,scroll=wide?window.scrollY:splitState.feedScroll;
+ const popDummy=splitState.pushedHistory&&!splitState.closingFromPopstate&&home;
+ splitState.pushedHistory=false;
  splitState.active=false;splitState.route=null;document.body.classList.remove('split-reading');readerDialog.removeAttribute('aria-modal');
  $('#reader-close').textContent='关闭';$('#reader-close').setAttribute('aria-label','关闭阅读窗口');
  document.querySelectorAll('#feed-stream>.feed-selected').forEach(c=>c.classList.remove('feed-selected'));
  if(home){if(anchor?.isConnected)window.scrollTo({top:window.scrollY+anchor.getBoundingClientRect().top-top,behavior:'instant'});else window.scrollTo({top:scroll||0,behavior:'instant'});}
+ if(popDummy&&typeof history!=='undefined'&&history.state?.guanchaoSplit&&typeof history.back==='function'){try{history.back();}catch{}}
 }
 document.addEventListener('click',e=>{
- if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||!splitHome())return;
+ if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ const homeLink=e.target.closest('a[href="#/overview"],a[href="#/"]');
+ if(homeLink&&splitState.active&&readerDialog.open){e.preventDefault();readerDialog.close();if(location.hash!=='#/overview')location.hash='#/overview';return;}
+ if(!splitHome())return;
  const a=e.target.closest('a[href^="#/"]');if(!a||!a.closest('#home-feed,#reader-content'))return;
  const card=a.closest('[data-feed-key]');if(card)splitState.pendingKey=card.dataset.feedKey;
  if(openSplitRoute(a.getAttribute('href')))e.preventDefault();
@@ -77,4 +83,11 @@ document.addEventListener('click',e=>{
 });
 $('#reader-dialog').addEventListener('close',closeSplitReader);
 window.addEventListener('hashchange',()=>{if(splitState.active&&!splitHome()&&readerDialog.open)readerDialog.close();});
+window.addEventListener('popstate',()=>{
+ if(splitState.active&&splitState.pushedHistory&&!(typeof history!=='undefined'&&history.state?.guanchaoSplit)){
+  splitState.closingFromPopstate=true;splitState.pushedHistory=false;
+  if(readerDialog.open)readerDialog.close();
+  splitState.closingFromPopstate=false;
+ }
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&splitState.active&&!document.querySelector('#research-pin-dialog[open],#sources-dialog[open]')){e.preventDefault();readerDialog.close();}});
