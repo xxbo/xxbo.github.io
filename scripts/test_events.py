@@ -82,5 +82,12 @@ class EventTests(unittest.TestCase):
         self.assertEqual(canonical_url('https://EXAMPLE.com/a?utm_source=x&id=7#top'),'https://example.com/a?id=7')
         self.assertNotEqual(canonical_url('https://example.com/a?id=7'),canonical_url('https://example.com/a?id=8'))
 
+    def test_non_chinese_articles_and_events_are_purged(self):
+        en_event={'id':'event:en1','title':'Federal Reserve announces policy decision','category':'金融','first_seen':T0,'last_activity':T0,'articles':[article('en','Federal Reserve announces policy decision')],'changes':[]}
+        zh=article('zh1','美联储公布最新货币政策决议并维持利率区间')
+        events=build_events([zh,article('en2','TechCrunch startup funding news')],{'events':[en_event]},T1)
+        self.assertEqual(len(events),1)
+        self.assertEqual(events[0]['title'],zh['title'])
+
 if __name__ == '__main__':
     unittest.main()

@@ -46,8 +46,19 @@ def event(title, local, source_id, now, url=None, uid=None, end_date=None):
                     ('Employment Cost Index', '美国雇佣成本指数'),
                     ('Personal Income and Outlays', '美国个人收入与支出（含 PCE 数据）'),
                     ('Gross Domestic Product', '美国国内生产总值 GDP'),
+                    ('GDP by Industry', '美国分行业 GDP 统计报告'),
                     ('GDP (', '美国国内生产总值 GDP'),
-                    ('U.S. International Trade in Goods and Services', '美国国际货物与服务贸易')]
+                    ('U.S. International Trade in Goods and Services', '美国国际货物与服务贸易'),
+                    ('U.S. International Transactions', '美国国际收支与投资头寸报告'),
+                    ('U.S. International Investment Position', '美国国际投资头寸报告'),
+                    ('Real Personal Consumption Expenditures by State', '美国各州实际个人消费支出与个人收入报告'),
+                    ('Personal Income by State', '美国各州个人收入季度报告'),
+                    ('Outdoor Recreation Economic Statistics', '美国户外休闲经济统计报告'),
+                    ('Arts and Cultural Production', '美国文化与艺术产业经济统计'),
+                    ('Travel and Tourism', '美国旅游与出行经济统计'),
+                    ('Marine Economy', '美国海洋经济统计报告'),
+                    ('Space Economy', '美国太空经济统计报告'),
+                    ('Experimental', '美国 BEA 专项实验经济统计报告')]
     for phrase, translation in translations:
         if title.startswith(phrase):
             title_zh = translation
@@ -59,6 +70,8 @@ def event(title, local, source_id, now, url=None, uid=None, end_date=None):
             title_zh += '（第二次估算）'
         elif 'Third Estimate' in title:
             title_zh += '（第三次估算）'
+    if not re.search(r'[\u3400-\u9fff]', title_zh):
+        title_zh = {'bls': '美国劳工统计局经济数据发布', 'bea': '美国经济分析局统计报告发布', 'fed': '美联储 FOMC 议息日程'}.get(source_id, '官方经济日程发布')
     key = uid or title+'|'+source_date.isoformat()
     return {'id':'cal:'+source_id+':'+hashlib.sha256(key.encode()).hexdigest()[:18],
             'title':title_zh, 'original_title':title, 'country':'中国' if source_id=='nbs' else '美国',

@@ -7,8 +7,8 @@ const HomeFeed=(()=>{
  const chinese=n=>{const t=String(n.title||''),han=(t.match(/[\p{Script=Han}]/gu)||[]).length,latin=(t.match(/[A-Za-z]/g)||[]).length;return han>=2&&han>=latin*.2;};
  const hasValue=v=>v!==null&&v!==undefined&&String(v).trim()!=='';
  function stories(data,now=Date.now()){
-  const news=new Map((data.news||[]).filter(n=>!n.leisure).map(n=>[n.id,n])),pool=[],linked=new Set();
-  const recent=n=>n?.title&&time(n.published_at)>now-7*86400000&&time(n.published_at)<=now+5*60000;
+  const news=new Map((data.news||[]).filter(n=>!n.leisure&&chinese(n)).map(n=>[n.id,n])),pool=[],linked=new Set();
+  const recent=n=>n?.title&&chinese(n)&&time(n.published_at)>now-7*86400000&&time(n.published_at)<=now+5*60000;
   for(const event of data.events||[]){
    if(event.active===false)continue;
    const reports=(event.articles||[]).map(n=>news.get(n.id)||n).filter(n=>!n.leisure&&recent(n));
@@ -28,7 +28,7 @@ const HomeFeed=(()=>{
  }
  function wires(data,now=Date.now(),excludeTitles=new Set(),excludeUrls=new Set()){
   const seenT=new Set(excludeTitles),seenU=new Set(excludeUrls),rows=[];
-  const raw=[...(data.news||[])].filter(n=>n?.kind==='flash'&&n.title&&time(n.published_at)>now-36*3600000&&time(n.published_at)<=now+5*60000).sort((a,b)=>time(b.published_at)-time(a.published_at));
+  const raw=[...(data.news||[])].filter(n=>n?.kind==='flash'&&n.title&&chinese(n)&&time(n.published_at)>now-36*3600000&&time(n.published_at)<=now+5*60000).sort((a,b)=>time(b.published_at)-time(a.published_at));
   for(const n of raw){
    const t=title(n.title),u=url(n.url);
    if(seenT.has(t)||(u&&seenU.has(u)))continue;
@@ -106,6 +106,6 @@ const HomeFeed=(()=>{
   const selected=items.filter(i=>filter==='market'?['market','technical','mover'].includes(i.type):i.type===filter);
   return filter==='leisure'&&category!=='all'?selected.filter(i=>category==='other'?!['电竞','游戏','影视','音乐','动漫'].includes(i.article?.category):i.article?.category===category):selected;
  }
- return {stories,wires,calendar,compose,select,title,url};
+ return {stories,wires,calendar,compose,select,title,url,chinese};
 })();
 if(typeof module!=='undefined')module.exports=HomeFeed;

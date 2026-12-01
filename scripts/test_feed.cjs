@@ -46,5 +46,7 @@ const allStream=F.select(waterfall,'all');
 assert(allStream.some(i=>i.type==='wire'),'all stream interleaves flash wire micro-bundles');
 assert(!allStream.slice(-5).every(i=>i.type==='leisure'),'leisure overflow does not dump at bottom of all stream');
 assert.equal(F.select(waterfall,'leisure').length,45,'all 45 leisure items remain accessible under leisure tab');
+assert.equal(F.stories({news:[article('en-news','Federal Reserve Rate Decision','2026-10-26T03:00:00Z')]},now).length,0,'non-Chinese headlines are excluded');
+assert.equal(F.wires({news:[article('en-wire','Breaking US Market Update','2026-10-26T03:00:00Z',{kind:'flash'})]},now).length,0,'non-Chinese wires are excluded');
 console.log('Waterfall enhancements passed: flash wire micro-bundles, multi-source resonance, custom movers and clean all-stream tail.');
 

@@ -172,8 +172,9 @@ def rss_rows(payload, category):
         title = clean(entry.findtext('a:title', namespaces=atom))
         links = entry.findall('a:link', atom)
         link = next((x.get('href', '') for x in links if x.get('rel', 'alternate') == 'alternate'), '')
+        author = clean(entry.findtext('a:source/a:title', namespaces=atom) or entry.findtext('a:author/a:name', namespaces=atom)) or '媒体报道'
         rows.append({'id': hashlib.sha256(link.encode()).hexdigest()[:20], 'title': title,
-                     'url': link, 'source': 'The Verge', 'category': category,
+                     'url': link, 'source': author, 'category': category,
                      'published_at': entry.findtext('a:published', namespaces=atom) or entry.findtext('a:updated', namespaces=atom), 'fetched_at': NOW, **reader_fields(entry.findtext('a:content', namespaces=atom) or entry.findtext('a:summary', namespaces=atom), ''), **feed_images(entry, entry.findtext('a:content', namespaces=atom) or entry.findtext('a:summary', namespaces=atom), link)})
     for item in root.findall('./channel/item')[:24]:
         title = clean(item.findtext('title'))
@@ -197,18 +198,9 @@ def rss_rows(payload, category):
 def google_news(category, query):
     url = 'https://news.google.com/rss/search?' + urllib.parse.urlencode({
         'q': query + ' when:2d', 'hl': 'zh-CN', 'gl': 'CN', 'ceid': 'CN:zh-Hans'})
-    rows = rss_rows(request(url), category)
+    rows = chinese_articles(rss_rows(request(url), category))
     for row in rows:
         row.update(distribution='search_index',kind='search',selection='检索聚合')
-    return rows
-
-
-def bbc_world(category):
-    rows = rss_rows(request('https://feeds.bbci.co.uk/news/world/rss.xml'), category)
-    if category=='政治':
-        rows=[r for r in rows if re.search(r'government|election|president|minister|parliament|policy|Trump|China',r['title'],re.I)]
-    for row in rows:
-        row.update(source='BBC World',distribution='rss',kind='search',selection='国际报道备用（英文）')
     return rows
 
 
@@ -306,6 +298,9 @@ def news_candidates():
     publishers = {
         'editorial:ifanr': ('爱范儿 RSS', lambda: publisher_feed('https://www.ifanr.com/feed', '爱范儿', 10, '科技'), 'site:ifanr.com', '科技'),
         'editorial:geekpark': ('极客公园 RSS', lambda: publisher_feed('https://www.geekpark.net/rss', '极客公园', 10, '科技'), 'site:geekpark.net', '科技'),
+        'editorial:36kr': ('36氪 RSS', lambda: publisher_feed('https://36kr.com/feed', '36氪', 12, '金融', auto_classify=True), 'site:36kr.com', '金融'),
+        'editorial:ithome': ('IT之家 RSS', lambda: publisher_feed('https://www.ithome.com/rss/', 'IT之家', 12, '科技'), 'site:ithome.com', '科技'),
+        'editorial:oschina': ('开源中国 RSS', lambda: publisher_feed('https://www.oschina.net/news/rss', '开源中国', 10, '科技'), 'site:oschina.net', '科技'),
         'editorial:cls': ('财联社首页', cls_headlines, 'site:cls.cn', '金融'),
         'editorial:wsc': ('华尔街见闻 RSS', wallstreet_headlines, 'site:wallstreetcn.com', '金融'),
         'editorial:bbc_zh': ('BBC 中文 RSS', lambda: publisher_feed('https://feeds.bbci.co.uk/zhongwen/simp/rss.xml', 'BBC 中文', 14, '全球', auto_classify=True), 'site:bbc.com/zhongwen', '全球'),
@@ -314,21 +309,18 @@ def news_candidates():
         'editorial:dw_zh': ('德国之声中文 RSS', lambda: publisher_feed('https://rss.dw.com/xml/rss-chi-all', '德国之声中文', 12, '全球', auto_classify=True), 'site:dw.com', '全球'),
         'editorial:rfi_zh': ('法广中文 RSS', lambda: publisher_feed('https://www.rfi.fr/cn/rss', '法广中文', 10, '全球', auto_classify=True), 'site:rfi.fr', '全球'),
         'editorial:zaobao': ('联合早报检索', zaobao_headlines, '联合早报 国际 OR 财经', '全球'),
-        'editorial:cnbc': ('CNBC 国际财经 RSS', lambda: publisher_feed('https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362', 'CNBC', 10, '金融', auto_classify=True, selection='国际财经 RSS（英文）'), 'site:cnbc.com world economy', '金融'),
-        'editorial:techcrunch': ('TechCrunch RSS', lambda: publisher_feed('https://techcrunch.com/feed/', 'TechCrunch', 10, '科技', selection='海外科技 RSS（英文）'), 'site:techcrunch.com AI OR startup', '科技'),
-        'editorial:hn': ('Hacker News 热门 RSS', lambda: publisher_feed('https://hnrss.org/frontpage?points=150', 'Hacker News', 8, '科技', selection='开发者社区高分（英文）'), 'Hacker News AI OR open source', '科技'),
-        'editorial:fed': ('美联储官方发布 RSS', lambda: publisher_feed('https://www.federalreserve.gov/feeds/press_all.xml', '美联储 Fed', 8, '金融', selection='央行官方发布（英文）'), 'site:federalreserve.gov monetary policy', '金融'),
     }
     for key,(name,fn,query,category) in publishers.items():
         result[key]=[(name,fn),('Google 新闻 / 原媒体报道索引',lambda c=category,q=query:google_news(c,q))]
     result['wire:eastmoney']=[('东方财富快讯',flash_feed),('华尔街见闻财经报道（非快讯）',wallstreet_headlines)]
-    queries={'科技':'大模型 OR 半导体 OR OpenAI OR 英伟达 OR 机器人','金融':'A股 OR 港股 OR 美股 OR 利率 OR 美联储 OR 汇率','全球':'俄乌 OR 中东 OR 欧盟 OR 日韩 OR 关税 OR 地缘政治','政治':'国务院 OR 央行 OR 财政部 OR 发改委 OR 中国政策'}
+    queries={'科技':'大模型 OR 半导体 OR 人工智能 OR 芯片 OR 机器人','金融':'A股 OR 港股 OR 美股 OR 利率 OR 美联储 OR 汇率','全球':'俄乌 OR 中东 OR 欧盟 OR 日韩 OR 关税 OR 地缘政治','政治':'国务院 OR 央行 OR 财政部 OR 发改委 OR 中国政策'}
     for category,query in queries.items():
         chain=[('Google 新闻检索',lambda c=category,q=query:google_news(c,q))]
         if category=='科技':
-            chain += [('爱范儿 RSS',lambda:publisher_feed('https://www.ifanr.com/feed','爱范儿')),('The Verge RSS',lambda:rss_rows(request('https://www.theverge.com/rss/index.xml'),'科技'))]
+            chain += [('爱范儿 RSS',lambda:publisher_feed('https://www.ifanr.com/feed','爱范儿')),('极客公园 RSS',lambda:publisher_feed('https://www.geekpark.net/rss','极客公园'))]
         elif category=='金融':chain += [('东方财富快讯',flash_feed),('华尔街见闻 RSS',wallstreet_headlines)]
-        else:chain += [('BBC World RSS（英文）',lambda c=category:bbc_world(c))]
+        elif category=='全球':chain += [('BBC 中文 RSS',lambda:publisher_feed('https://feeds.bbci.co.uk/zhongwen/simp/rss.xml','BBC 中文',12,'全球')),('FT 中文网 RSS',lambda:publisher_feed('https://www.ftchinese.com/rss/feed','FT 中文网',12,'全球'))]
+        else:chain += [('BBC 中文 RSS',lambda:publisher_feed('https://feeds.bbci.co.uk/zhongwen/simp/rss.xml','BBC 中文',12,'政治')),('联合早报检索',zaobao_headlines)]
         result['news:'+category]=chain
     for slug,name,url,category,query in LEISURE_SOURCES:
         def fallback(c=category,q=query):
@@ -358,10 +350,11 @@ def collect_dashboard(previous,now):
     for code in MINUTE_CODES:
         old=old_markets.get(code,{}).get('intraday') or {}
         jobs['minute:'+code]=(minute_candidates(code,request),[old] if old.get('points') else [],lambda rows,o=old:validate_minutes(rows,now,o),None)
+    is_zh_row=lambda r:len(re.findall(r'[\u3400-\u9fff]',str(r.get('title') or '')))>=2 and len(re.findall(r'[\u3400-\u9fff]',str(r.get('title') or '')))>=len(re.findall(r'[A-Za-z]',str(r.get('title') or '')))*.2
     for key,chain in news_candidates().items():
-        prior=[r for r in previous.get('news',[]) if r.get('feed_id')==key]
-        max_age = 30 if key.startswith('leisure:') else 21 if key=='editorial:fed' else 7
-        jobs[key]=(chain,prior,(lambda rows,a=max_age:validate_news(chinese_articles(rows),now,a)) if key.startswith('leisure:') else (lambda rows,a=max_age:validate_news(rows,now,a)),lambda rows:sorted((n['id'],fingerprint(n)) for n in rows))
+        prior=[r for r in previous.get('news',[]) if r.get('feed_id')==key and is_zh_row(r)]
+        max_age = 30 if key.startswith('leisure:') else 7
+        jobs[key]=(chain,prior,lambda rows,a=max_age:validate_news(chinese_articles(rows),now,a),lambda rows:sorted((n['id'],fingerprint(n)) for n in rows))
     for cal in CALENDAR_SOURCES:
         key='calendar:'+cal;prior=[r for r in previous.get('calendar',[]) if r.get('feed_id')==key]
         jobs[key]=(calendar_candidates(cal,request,now,prior),prior,lambda rows:validate_calendar(rows,now),lambda rows:sorted((r['id'],r['date'],r['time'],r.get('end_date')) for r in rows))
@@ -450,7 +443,7 @@ def collect_dashboard(previous,now):
     result['event_retention']={'days':RETENTION_DAYS,'max_events':MAX_EVENTS,'max_reports':24,'max_changes':48,
         'truncated': bool(previous.get('event_retention',{}).get('truncated')) or len(result['events']) >= MAX_EVENTS or (not previous.get('event_retention') and len(previous.get('events',[])) >= 300)}
     result['event_tracking_since']=previous.get('event_tracking_since') or previous.get('generated_at') or now
-    result['desk_history']=previous.get('desk_history',[])
+    result['desk_history']=[{**h,'headlines':[x for x in h.get('headlines',[]) if is_zh_row(x)]} if isinstance(h,dict) and 'headlines' in h else h for h in previous.get('desk_history',[])]
     result['desk_history_policy']=previous.get('desk_history_policy',{})
     result['source_policy_version']=2
     return result

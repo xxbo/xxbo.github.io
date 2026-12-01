@@ -111,11 +111,30 @@ def compact(row):
     return result
 
 
+def is_chinese_title(title):
+    t = str(title or '')
+    han = len(re.findall(r'[\u3400-\u9fff]', t))
+    latin = len(re.findall(r'[A-Za-z]', t))
+    return han >= 2 and han >= latin * 0.2
+
+
 def build_events(news, previous, now):
     current = stamp(now)
     cutoff = current - dt.timedelta(days=RETENTION_DAYS)
-    events = [copy.deepcopy(e) for e in previous.get('events', [])
-              if (stamp(e.get('last_activity')) or dt.datetime.min.replace(tzinfo=dt.timezone.utc)) >= cutoff]
+    news = [r for r in news if is_chinese_title(r.get('title'))]
+    events = []
+    for raw_ev in previous.get('events', []):
+        if (stamp(raw_ev.get('last_activity')) or dt.datetime.min.replace(tzinfo=dt.timezone.utc)) < cutoff:
+            continue
+        ev = copy.deepcopy(raw_ev)
+        ev['articles'] = [a for a in ev.get('articles', []) if is_chinese_title(a.get('title'))]
+        if not ev['articles']:
+            continue
+        valid_ids = {a['id'] for a in ev['articles']}
+        ev['changes'] = [c for c in ev.get('changes', []) if c.get('article_id') in valid_ids and is_chinese_title(c.get('title') or ev['articles'][0]['title'])]
+        if not is_chinese_title(ev.get('title')):
+            ev['title'] = ev['articles'][0]['title']
+        events.append(ev)
     # Initial migration can remember the previous snapshot without inventing older history.
     if not previous.get('events') and previous.get('news'):
         seeded = build_events(copy.deepcopy(previous['news']), {}, previous.get('generated_at') or now)
