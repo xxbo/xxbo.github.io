@@ -135,7 +135,7 @@ class HealthTests(unittest.TestCase):
     def test_partial_quote_failure_is_isolated(self):
         import update_data as U
         def chains(code,request,now):return [('p',lambda:[quote(code)])] if code=='sh000001' else [('p',fail),('b',lambda:[quote(code)])]
-        with patch.object(U,'NAMES',{'sh000001':('上证指数','A股'),'hkHSI':('恒生指数','港股')}),patch.object(U,'quote_candidates',chains),patch.object(U,'news_candidates',lambda:{}),patch.object(U,'CALENDAR_SOURCES',{}),patch.object(U,'history_candidates',lambda c,r:[('history',lambda:bars())]),patch('builtins.print'):
+        with patch.object(U,'NAMES',{'sh000001':('上证指数','A股'),'hkHSI':('恒生指数','港股')}),patch.object(U,'MINUTE_CODES',[]),patch.object(U,'turnover_candidates',lambda r,n:[]),patch.object(U,'quote_candidates',chains),patch.object(U,'news_candidates',lambda:{}),patch.object(U,'CALENDAR_SOURCES',{}),patch.object(U,'history_candidates',lambda c,r:[('history',lambda:bars())]),patch('builtins.print'):
             data=U.collect_dashboard({},NOW)
         sources={s['id']:s for s in data['sources']}
         self.assertEqual(sources['quote:sh000001']['mode'],'primary')

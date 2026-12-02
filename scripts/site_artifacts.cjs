@@ -67,6 +67,7 @@ function buildCoreSnapshot(data) {
   return {
     generated_at: data.generated_at || null,
     core_only: true,
+    turnover: data.turnover || null,
     markets,
     news,
     events,

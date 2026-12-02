@@ -34,5 +34,14 @@ assert.equal(L.target(Date.parse('2026-10-24T04:15:00Z')),null,'weekends do not 
  assert.equal(parsedCustom.name,'腾讯控股');assert.equal(parsedCustom.region,'港股');assert.equal(parsedCustom.price,421.8);assert.equal(parsedCustom.change_pct,3.03);assert(parsedCustom.custom);
  const wireRows=L.parseWire({data:{fastNewsList:[{code:'20261021001',title:'【测试快讯】央行开展逆回购操作',summary:'摘要内容',showTime:'2026-10-21 15:30:00'}]}},now);
  assert.equal(wireRows.length,1);assert.equal(wireRows[0].id,'em:20261021001');assert.equal(wireRows[0].kind,'flash');assert(wireRows[0].live_wire);
- console.log('Live quotes passed: stale primary failover, all three sources, custom stock/ETF quotes, live wire parser and unchanged news/history.');
+ assert.equal(L.formatAmount(1899564000000),'1.90 万亿');
+ assert.equal(L.formatAmount(923617000000),'9,236 亿');
+ assert.equal(L.formatAmount(5840000000),'58.4 亿');
+ const shTurn={data:{sh000001:{data:[{date:'20261021',data:['0930 3700 10 8000000000','1030 3710 50 420000000000']},{date:'20261020',data:['0930 3690 10 7500000000','1030 3695 45 380000000000','1500 3700 120 820000000000']}]}}};
+ const szTurn={data:{sz399001:{data:[{date:'20261021',data:['0930 11000 10 9000000000','1030 11020 60 530000000000']},{date:'20261020',data:['0930 10980 10 8500000000','1030 10990 55 470000000000','1500 11000 140 980000000000']}]}}};
+ const parsedTurn=L.parseTurnover(shTurn,szTurn,'腾讯财经直连',now);
+ assert.equal(parsedTurn.total,950000000000);assert.equal(parsedTurn.previous_same_time,850000000000);assert.equal(parsedTurn.previous_total,1800000000000);assert.equal(parsedTurn.delta,100000000000);
+ const refreshedTurn=await L.refreshTurnover(null,now,async alt=>{if(!alt)throw Error('primary timeout');return {sh:shTurn,sz:szTurn};});
+ assert.equal(refreshedTurn.source,'腾讯财经备用通道');
+ console.log('Live quotes passed: stale primary failover, all three sources, custom stock/ETF quotes, live wire parser, market turnover and unchanged news/history.');
 })().catch(e=>{console.error(e);process.exit(1)});

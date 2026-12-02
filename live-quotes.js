@@ -143,6 +143,81 @@ const LiveQuotes=(()=>{
    return parseWire(await res.json(),now);
   }finally{if(timer)clearTimeout(timer);}
  }
- return {codes,providers,parse,valid,fresh,target,refresh,apply,active,normalizeSymbol,parseCustom,fetchCustom,parseWire,fetchWire};
+ function formatAmount(yuan){
+  if(typeof yuan!=='number'||!Number.isFinite(yuan))return '—';
+  const abs=Math.abs(yuan),sign=yuan<0?'-':'';
+  if(abs>=1e12)return sign+(abs/1e12).toFixed(2)+' 万亿';
+  if(abs>=1e10)return sign+Math.round(abs/1e8).toLocaleString('en-US')+' 亿';
+  return sign+(abs/1e8).toFixed(1)+' 亿';
+ }
+ function parseTurnoverDays(payload,code){
+  const rawDays=payload?.data?.[code]?.data;
+  if(!Array.isArray(rawDays))throw Error(code+' 缺少多日分时量能');
+  const out={};
+  for(const entry of rawDays){
+   const d=String(entry?.date||'');if(!/^\d{8}$/.test(d))continue;
+   const day=`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`,pts=new Map();
+   for(const item of entry.data||[]){
+    const f=String(item).trim().split(/\s+/);if(f.length<4||!/^\d{4}$/.test(f[0]))continue;
+    const hh=+f[0].slice(0,2),mm=+f[0].slice(2),mins=hh*60+mm;
+    if(!((mins>=570&&mins<=690)||(mins>=780&&mins<=900)))continue;
+    const amt=number(f[3]);if(amt!==null&&amt>0)pts.set(`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`,amt);
+   }
+   if(pts.size)out[day]=[...pts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([time,amount])=>({time,amount}));
+  }
+  return out;
+ }
+ function atOrBefore(pts,clockStr){
+  let picked=null;
+  for(const p of pts){if(p.time<=clockStr)picked=p.amount;else break;}
+  return picked!==null?picked:pts[0].amount;
+ }
+ function parseTurnover(shPayload,szPayload,sourceName='腾讯财经直连',now=Date.now()){
+  const shDays=parseTurnoverDays(shPayload,'sh000001'),szDays=parseTurnoverDays(szPayload,'sz399001');
+  const commonDates=Object.keys(shDays).filter(d=>szDays[d]).sort().reverse();
+  for(let i=0;i<commonDates.length-1;i++){
+   const todayDate=commonDates[i],prevDate=commonDates[i+1];
+   const shT=shDays[todayDate],szT=szDays[todayDate],shP=shDays[prevDate],szP=szDays[prevDate];
+   if(shP.at(-1).time<'14:55'||szP.at(-1).time<'14:55')continue;
+   const commonClock=shT.at(-1).time<szT.at(-1).time?shT.at(-1).time:szT.at(-1).time;
+   const shNow=atOrBefore(shT,commonClock),szNow=atOrBefore(szT,commonClock);
+   const shPrevSame=atOrBefore(shP,commonClock),szPrevSame=atOrBefore(szP,commonClock);
+   const shPrevFull=shP.at(-1).amount,szPrevFull=szP.at(-1).amount;
+   const total=shNow+szNow,prevSame=shPrevSame+szPrevSame,prevTotal=shPrevFull+szPrevFull;
+   if(total<1e9||prevSame<1e9||prevTotal<1e10)continue;
+   const quote_at=`${todayDate}T${commonClock}:00+08:00`,stamp=Date.parse(quote_at);
+   if(!Number.isFinite(stamp)||stamp>now+3*60000||now-stamp>12*86400000)continue;
+   return {
+    id:'cn_turnover',date:todayDate,previous_date:prevDate,time:commonClock,closed:commonClock>='15:00',
+    total,sh_total:shNow,sz_total:szNow,previous_same_time:prevSame,previous_total:prevTotal,
+    delta:total-prevSame,delta_pct:(total/prevSame-1)*100,quote_at,source:sourceName,
+    fetched_at:new Date(now).toISOString(),status:'ok',live_turnover:true
+   };
+  }
+  throw Error('未找到可对齐的两市成交额');
+ }
+ async function browserTurnoverTransport(alt=false){
+  if(!document?.createElement)throw Error('当前环境不支持量能直连');
+  const host=alt?'https://proxy.finance.qq.com/ifzqgtimg':'https://web.ifzq.gtimg.cn';
+  const fetchOne=code=>{
+   const key='__gcTurn'+Date.now()+'_'+(++serial);
+   return loadScript(`${host}/appstock/app/day/query?code=${code}&_var=${key}&_=${Date.now()}`,()=>window[key],[key]);
+  };
+  const [sh,sz]=await Promise.all([fetchOne('sh000001'),fetchOne('sz399001')]);
+  return {sh,sz};
+ }
+ async function refreshTurnover(previous,now=Date.now(),transport=browserTurnoverTransport){
+  const names=['腾讯财经直连','腾讯财经备用通道'];
+  for(const alt of [false,true]){
+   try{
+    const {sh,sz}=await transport(alt);
+    const row=parseTurnover(sh,sz,names[alt?1:0],now);
+    if(previous?.quote_at&&Date.parse(row.quote_at)<Date.parse(previous.quote_at))throw Error('拒绝成交额时刻回退');
+    return row;
+   }catch{}
+  }
+  return null;
+ }
+ return {codes,providers,parse,valid,fresh,target,refresh,apply,active,normalizeSymbol,parseCustom,fetchCustom,parseWire,fetchWire,formatAmount,parseTurnover,refreshTurnover};
 })();
 if(typeof module!=='undefined')module.exports=LiveQuotes;

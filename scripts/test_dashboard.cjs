@@ -100,6 +100,12 @@ async function check(snapshot){
    context.location.hash='#/overview';vm.runInContext("feedFilter='wire';renderHomeFeed();feedFilter='all';renderHomeFeed()",context);
    assert(element('#home-feed').innerHTML.includes('feed-wire-card'));
   }
+  context.location.hash='#/overview';
+  vm.runInContext("state.data={...state.data,turnover:{id:'cn_turnover',date:'2026-12-02',previous_date:'2026-12-01',time:'10:50',closed:false,total:923600000000,sh_total:411800000000,sz_total:511800000000,previous_same_time:1060800000000,previous_total:1899600000000,delta:-137200000000,delta_pct:-12.93}};renderHomeFeed()",context);
+  assert(element('#home-feed').innerHTML.includes('沪深两市成交额'));
+  assert(element('#home-feed').innerHTML.includes('较昨日同刻'));
+  assert(element('#home-feed').innerHTML.includes('9,236 亿'));
+  assert(element('#home-feed').innerHTML.includes('1.90 万亿'));
   const clear={dataset:{readingClear:'all'}};
   for(const handler of listeners.click||[])handler({button:0,target:{closest:s=>s==='[data-reading-clear]'?clear:null}});
   const reset=JSON.parse(storage.get('current:readingProfile'));assert.equal(reset.reads.length,0);assert.equal(Object.keys(reset.feedback).length,0);assert.equal(reset.learning,false);

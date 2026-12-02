@@ -25,6 +25,7 @@ from economic_calendar import calendar_candidates, SOURCES as CALENDAR_SOURCES
 from calendar_results import collect_results
 from global_markets import INSTRUMENTS, meta as global_meta
 from market_adapters import NAMES, quote_candidates, history_candidates, session_key, mark_partial
+from market_turnover import turnover_candidates, validate_turnover
 from data_health import run_chain, validate_quote, validate_history, validate_news, validate_calendar, classify_news, date_time, finite
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -350,6 +351,10 @@ def collect_dashboard(previous,now):
     for code in MINUTE_CODES:
         old=old_markets.get(code,{}).get('intraday') or {}
         jobs['minute:'+code]=(minute_candidates(code,request),[old] if old.get('points') else [],lambda rows,o=old:validate_minutes(rows,now,o),None)
+    old_turn=previous.get('turnover') or {}
+    t_chain=turnover_candidates(request,now)
+    if t_chain:
+        jobs['turnover:cn']=(t_chain,[old_turn] if finite(old_turn.get('total')) and old_turn['total']>0 else [],lambda rows,o=old_turn:validate_turnover(rows,now,o),lambda rows:[(r.get('date'),r.get('time'),r.get('total')) for r in rows])
     is_zh_row=lambda r:len(re.findall(r'[\u3400-\u9fff]',str(r.get('title') or '')))>=2 and len(re.findall(r'[\u3400-\u9fff]',str(r.get('title') or '')))>=len(re.findall(r'[A-Za-z]',str(r.get('title') or '')))*.2
     for key,chain in news_candidates().items():
         prior=[r for r in previous.get('news',[]) if r.get('feed_id')==key and is_zh_row(r)]
@@ -362,7 +367,7 @@ def collect_dashboard(previous,now):
     jobs[key]=([('东方财富 / 经济指标与公布值',lambda p=prior:collect_results(request,now,p))],prior,lambda rows:validate_calendar(rows,now),lambda rows:sorted((r['id'],r.get('actual'),r.get('forecast'),r.get('previous')) for r in rows))
     def collect(key,job):
         chain,prior,validator,signature=job
-        return run_chain(key,chain,prior,old_states.get(key,{}),now,validator,signature,prefer_latest=key in ('quote:sh000001','quote:sz399006','quote:sh000688'))
+        return run_chain(key,chain,prior,old_states.get(key,{}),now,validator,signature,prefer_latest=key in ('quote:sh000001','quote:sz399006','quote:sh000688','turnover:cn'))
     minute_rows={}
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         futures={pool.submit(collect,key,job):key for key,job in jobs.items()}
@@ -378,6 +383,11 @@ def collect_dashboard(previous,now):
             elif key.startswith('minute:'):
                 if rows:
                     minute_rows[key.split(':',1)[1]]={**rows[0],'status':'ok' if status['status']=='ok' else 'cached','fetched_at':status.get('last_success')}
+            elif key=='turnover:cn':
+                if rows:
+                    t_row={k:v for k,v in rows[0].items() if k not in ('feed_id','adapter','data_state')}
+                    t_row['status']='ok' if status['status']=='ok' else 'cached'
+                    result['turnover']=t_row
             elif key.startswith('calendar:'):
                 # Expiry is housekeeping, not a successful source check.
                 rows,_=validate_calendar(rows,now)
