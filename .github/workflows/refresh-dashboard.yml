@@ -2,7 +2,7 @@ name: Refresh dashboard
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7,27,47 * * * *'
+    - cron: '13,43 * * * *'
     - cron: '5,15 7 * * 1-5'
   push:
     branches: [main]

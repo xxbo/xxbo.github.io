@@ -43,5 +43,15 @@ assert.equal(L.target(Date.parse('2026-10-24T04:15:00Z')),null,'weekends do not 
  assert.equal(parsedTurn.total,950000000000);assert.equal(parsedTurn.previous_same_time,850000000000);assert.equal(parsedTurn.previous_total,1800000000000);assert.equal(parsedTurn.delta,100000000000);
  const refreshedTurn=await L.refreshTurnover(null,now,async alt=>{if(!alt)throw Error('primary timeout');return {sh:shTurn,sz:szTurn};});
  assert.equal(refreshedTurn.source,'腾讯财经备用通道');
- console.log('Live quotes passed: stale primary failover, all three sources, custom stock/ETF quotes, live wire parser, market turnover and unchanged news/history.');
+ const wscRows=L.parseWscnHeadlines({data:{items:[
+  {resource:{id:3787251,title:'高盛：十年期美债收益率重回5%上方，对AI保持谨慎',content_short:'摘要内容',uri:'https://wallstreetcn.com/articles/3787251',display_time:Math.floor(now/1000)-60,is_priced:false,image:{uri:'http://wpimg-wscn.awtmt.com/a.png'}}},
+  {resource:{id:99,title:'Pure English Headline Ignored',uri:'https://wallstreetcn.com/articles/99',display_time:Math.floor(now/1000)-60,is_priced:false}}
+ ]}},now);
+ assert.equal(wscRows.length,1);assert.equal(wscRows[0].kind,'headline');assert.equal(wscRows[0].category,'科技');assert.equal(wscRows[0].images[0].url,'https://wpimg-wscn.awtmt.com/a.png');
+ const sinaRows=L.parseSinaHeadlines({result:{data:[
+  {docid:'comos:123',title:'央行公开市场开展逆回购操作维护流动性充裕',intro:'财经摘要',media_name:'央视财经',url:'http://finance.sina.cn/a.html',ctime:String(Math.floor(now/1000)-120),images:[{u:'http://n.sinaimg.cn/b.jpg'}]},
+  {docid:'comos:en',title:'Global English Market Wrap',media_name:'Sina',url:'https://finance.sina.cn/b.html',ctime:String(Math.floor(now/1000)-120)}
+ ]}},'金融',now);
+ assert.equal(sinaRows.length,1);assert.equal(sinaRows[0].kind,'headline');assert.equal(sinaRows[0].source,'央视财经');assert.equal(sinaRows[0].url,'https://finance.sina.cn/a.html');assert.equal(sinaRows[0].images[0].url,'https://n.sinaimg.cn/b.jpg');
+ console.log('Live quotes passed: stale primary failover, all three sources, custom stock/ETF quotes, live headlines/wire parsers, market turnover and unchanged news/history.');
 })().catch(e=>{console.error(e);process.exit(1)});

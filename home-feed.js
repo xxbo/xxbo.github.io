@@ -90,7 +90,7 @@ function syncPendingWirePill(){
  const btn=document.getElementById('feed-new-pill');if(!btn)return;
  const count=state.pendingWireItems?.length||0;
  btn.hidden=!count;
- if(count)btn.textContent=`↑ 刚更新 ${count} 条实时快讯`;
+ if(count)btn.textContent=`↑ 刚更新 ${count} 条实时资讯`;
 }
 function feedSideRailMarkup(){
  const markets=state.data.markets||[];
@@ -168,10 +168,13 @@ function renderHomeFeed(){
  const fresh=Brief.freshness(state.data.generated_at),nonAgg=(state.data.sources||[]).filter(s=>!s.aggregate&&s.id!=='markets');
  const coreIssues=nonAgg.filter(s=>!s.id.startsWith('leisure:')&&(s.status!=='ok'||s.quality?.issues?.length)).length;
  const leisureCached=nonAgg.filter(s=>s.id.startsWith('leisure:')&&s.status!=='ok').length;
- const healthLevel=coreIssues?'warn':fresh.level,healthLabel=coreIssues?coreIssues+' 项核心来源提醒':fresh.level!=='ok'?'快照 '+fmt(state.data.generated_at):leisureCached?`数据源正常 · ${leisureCached} 慢更专栏沿用旧稿`:'数据源正常';
+ const liveSynced=state.liveNewsAt&&(Date.now()-Date.parse(state.liveNewsAt))<45*60000;
+ const healthLevel=coreIssues?'warn':fresh.level!=='ok'&&liveSynced?'ok':fresh.level;
+ const healthLabel=coreIssues?coreIssues+' 项核心来源提醒':fresh.level!=='ok'?(liveSynced?`实时资讯已直连 · 快照 ${fmt(state.data.generated_at)}`:'快照 '+fmt(state.data.generated_at)):leisureCached?`数据源正常 · ${leisureCached} 慢更专栏沿用旧稿`:'数据源正常';
  const leisureFilters=feedFilter==='leisure'?`<div class="feed-leisure-topics" role="group" aria-label="休闲文章主题">${[['all','全部'],['电竞','电竞'],['游戏','游戏'],['影视','电影'],['音乐','音乐'],['动漫','动漫'],['other','其他']].map(([key,label])=>`<button data-leisure-category="${key}" aria-pressed="${feedLeisureCategory===key}">${label}<span>${HomeFeed.select(all,'leisure',key).length}</span></button>`).join('')}</div>`:'';
  const pendingCount=state.pendingWireItems?.length||0;
- el.innerHTML=`<div class="feed-workspace"><div class="feed-main"><div class="feed-toolbar"><div class="feed-filter-tabs" role="group" aria-label="信息流筛选">${[['all','综合'],['wire','快讯'],['market','市场'],['news','新闻'],['event','事件'],['calendar','日历'],['leisure','换换脑子']].map(([key,label])=>`<button class="${feedFilter===key?'selected':''}" data-feed-filter="${key}" aria-pressed="${feedFilter===key}">${label}</button>`).join('')}</div><div class="feed-toolbar-right"><button type="button" id="feed-new-pill" class="feed-new-pill" data-apply-live-wire ${pendingCount?'':'hidden'}>↑ 刚更新 ${pendingCount} 条实时快讯</button>${feedMiniPulseMarkup()}<a class="feed-health ${healthLevel}" href="#/health">${esc(healthLabel)} →</a></div></div>${leisureFilters}${feedFilter==='leisure'?'<a class="feed-game-entry" href="/rail-city/"><span>⌘</span><div><strong>轨道都市</strong><small>修建铁路 · 经营公司 · 看城市生长</small></div><b>试玩 Demo →</b></a>':''}<div class="feed-stream" id="feed-stream" aria-label="近期动态">${visible.map(renderFeedItem).join('')||'<div class="feed-empty">当前没有这类动态。</div>'}</div>${items.length>visible.length?`<button class="feed-more" data-feed-more>继续浏览更多动态 ${feedIcon('arrow')}</button>`:`<div class="feed-end">${items.length?'已展示全部当前动态':'暂无内容'}<span>资讯快照 ${esc(fmt(state.data.generated_at))} · 北京时间</span></div>`}</div>${feedSideRailMarkup()}</div>`;
+ const endStamp=state.liveNewsAt?`实时资讯直连 ${fmt(state.liveNewsAt)} · 全量快照 ${fmt(state.data.generated_at)}`:`资讯快照 ${fmt(state.data.generated_at)}`;
+ el.innerHTML=`<div class="feed-workspace"><div class="feed-main"><div class="feed-toolbar"><div class="feed-filter-tabs" role="group" aria-label="信息流筛选">${[['all','综合'],['wire','快讯'],['market','市场'],['news','新闻'],['event','事件'],['calendar','日历'],['leisure','换换脑子']].map(([key,label])=>`<button class="${feedFilter===key?'selected':''}" data-feed-filter="${key}" aria-pressed="${feedFilter===key}">${label}</button>`).join('')}</div><div class="feed-toolbar-right"><button type="button" id="feed-new-pill" class="feed-new-pill" data-apply-live-wire ${pendingCount?'':'hidden'}>↑ 刚更新 ${pendingCount} 条实时资讯</button>${feedMiniPulseMarkup()}<a class="feed-health ${healthLevel}" href="#/health">${esc(healthLabel)} →</a></div></div>${leisureFilters}${feedFilter==='leisure'?'<a class="feed-game-entry" href="/rail-city/"><span>⌘</span><div><strong>轨道都市</strong><small>修建铁路 · 经营公司 · 看城市生长</small></div><b>试玩 Demo →</b></a>':''}<div class="feed-stream" id="feed-stream" aria-label="近期动态">${visible.map(renderFeedItem).join('')||'<div class="feed-empty">当前没有这类动态。</div>'}</div>${items.length>visible.length?`<button class="feed-more" data-feed-more>继续浏览更多动态 ${feedIcon('arrow')}</button>`:`<div class="feed-end">${items.length?'已展示全部当前动态':'暂无内容'}<span>${esc(endStamp)} · 北京时间</span></div>`}</div>${feedSideRailMarkup()}</div>`;
  if(typeof splitMarkSelection==='function')splitMarkSelection();
  setupFeedObservers();
 }

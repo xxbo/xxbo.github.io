@@ -5,12 +5,14 @@ const SHA=c=>c.repeat(40),context={repo:{owner:'xxbo',repo:'xxbo.github.io'}};
 const run=(id,c,date,extra={})=>({id,head_sha:SHA(c),created_at:date,conclusion:'success',head_branch:'main',head_repository:{full_name:'xxbo/xxbo.github.io'},event:'push',...extra});
 function api(runs,artifact={name:'dashboard-public',expired:false}){return {rest:{actions:{listWorkflowRuns:async args=>{assert.equal(args.workflow_id,'refresh-dashboard.yml');return{data:{workflow_runs:runs}};},listWorkflowRunArtifacts:async()=>({data:{artifacts:artifact?[artifact]:[]}})}}};}
 (async()=>{
- await assert.rejects(select({github:api([]),context}),/No successful/);
+ await assert.rejects(select({github:api([]),context,wait:async()=>{}}),/No successful/);
  const valid=run(2,'b','2026-11-10'),older=run(1,'a','2026-11-09');
  const untrusted=run(9,'c','2026-11-11',{head_repository:{full_name:'someone/else'}});
- assert.deepEqual(await select({github:api([older,untrusted,valid]),context}),{dashboard_sha:SHA('b'),dashboard_run_id:'2'});
- await assert.rejects(select({github:api([valid],null),context}),/missing or expired/);
- await assert.rejects(select({github:api([valid],{name:'dashboard-public',expired:true}),context}),/missing or expired/);
+ assert.deepEqual(await select({github:api([older,untrusted,valid]),context,wait:async()=>{}}),{dashboard_sha:SHA('b'),dashboard_run_id:'2'});
+ // Simulate GitHub Actions listWorkflowRuns index lag right after workflow_run completion
+ assert.deepEqual(await select({github:api([older]),context:{...context,eventName:'workflow_run',payload:{workflow_run:valid}},wait:async()=>{}}),{dashboard_sha:SHA('b'),dashboard_run_id:'2'});
+ await assert.rejects(select({github:api([valid],null),context,wait:async()=>{}}),/missing or expired/);
+ await assert.rejects(select({github:api([valid],{name:'dashboard-public',expired:true}),context,wait:async()=>{}}),/missing or expired/);
  const realFull=JSON.parse(fs.readFileSync('data/dashboard.json','utf8')),coreSnap=buildCoreSnapshot(realFull);
  assert.equal(coreSnap.core_only,true);
  assert(JSON.stringify(coreSnap).length<JSON.stringify(realFull).length*0.2,'core snapshot must be >80% smaller than full snapshot');

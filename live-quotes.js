@@ -23,13 +23,13 @@ const LiveQuotes=(()=>{
   else {const d=payload?.data;if(!d||d.f57!==code.slice(2)||!Number.isInteger(d.f59)||d.f59<0||d.f59>6)throw Error('东方财富指数代码或精度不匹配');const scaled=k=>number(d[k])===null?null:number(d[k])/10**d.f59,stamp=number(d.f86);Object.assign(row,{price:scaled('f43'),change:scaled('f169'),change_pct:number(d.f170)===null?null:number(d.f170)/100,quote_at:stamp!==null?new Date(stamp*1000).toISOString():null,quote_time:stamp!==null?new Date(stamp*1000).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}):''});}
   return row;
  }
- function loadScript(url,read,globals=[]){
+ function loadScript(url,read,globals=[],charset='gb18030'){
   return new Promise((resolve,reject)=>{
    const script=document.createElement('script');let finished=false;
    const clean=()=>{clearTimeout(timer);script.remove();for(const key of globals){try{delete window[key];}catch{}}};
    const finish=(error)=>{if(finished)return;finished=true;let value;try{if(!error)value=read();}catch(e){error=e;}clean();error?reject(error):resolve(value);};
    const timer=setTimeout(()=>finish(Error('请求超时')),5000);
-   script.async=true;script.charset='gb18030';script.src=url;
+   script.async=true;script.charset=charset;script.src=url;
    script.onload=()=>finish();script.onerror=()=>finish(Error('网络或浏览器阻止了来源请求'));
    document.head.appendChild(script);
   });
@@ -113,35 +113,116 @@ const LiveQuotes=(()=>{
   }
   return rows;
  }
+ function cleanText(v){return String(v||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();}
+ function isChineseTitle(t){const s=String(t||''),han=(s.match(/[\p{Script=Han}]/gu)||[]).length,lat=(s.match(/[A-Za-z]/g)||[]).length;return han>=2&&han>=lat*0.2;}
+ function classifyTitle(t,fallback='金融'){
+  const s=String(t||'');
+  if(/AI|人工智能|大模型|OpenAI|Gemini|芯片|半导体|苹果|英伟达|NVIDIA|算力|机器人|开源|软件|华为|小米|模型/i.test(s))return '科技';
+  if(/俄|乌克兰|伊朗|中东|战争|以色列|欧盟|北约|联合国|外交|选举|大选|关税|停火|总统|首相/.test(s))return '全球';
+  if(/国务院|证监会|发改委|财政部|人大|工信部|国常会/.test(s))return '政治';
+  if(/股|债|汇|利率|降息|加息|美联储|央行|通胀|CPI|GDP|PMI|财报|黄金|原油|基金|银行|IPO|市值|营收/.test(s))return '金融';
+  return fallback;
+ }
  function parseWire(payload,now=Date.now()){
   const list=payload?.data?.fastNewsList;
   if(!Array.isArray(list))throw Error('实时快讯列表格式无效');
-  const cleanTxt=v=>String(v||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
   const fetched=new Date(now).toISOString(),rows=[];
   for(const item of list){
-   const code=String(item?.code||'').trim(),title=cleanTxt(item?.title),summary=cleanTxt(item?.summary).slice(0,180);
+   const code=String(item?.code||'').trim(),title=cleanText(item?.title),summary=cleanText(item?.summary).slice(0,180);
    const showTime=String(item?.showTime||'').trim();
-   if(!code||!title||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(showTime))continue;
+   if(!code||!title||!isChineseTitle(title)||!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(showTime))continue;
    const published_at=showTime.replace(' ','T')+'+08:00',stamp=Date.parse(published_at);
    if(!Number.isFinite(stamp)||stamp>now+10*60000||now-stamp>7*86400000)continue;
    rows.push({
     id:'em:'+code,title,summary,url:'https://finance.eastmoney.com/a/'+code+'.html',
-    source:'东方财富快讯',category:'金融',published_at,fetched_at:fetched,
+    source:'东方财富快讯',category:classifyTitle(title,'金融'),published_at,fetched_at:fetched,
     kind:'flash',selection:'实时电报直连',source_type:'wire',content_type:summary?'excerpt':'title',live_wire:true
    });
   }
   return rows;
  }
- async function fetchWire(now=Date.now(),fetcher=typeof fetch==='function'?fetch:null){
-  if(!fetcher)return [];
+ function parseWscnHeadlines(payload,now=Date.now()){
+  const items=payload?.data?.items;
+  if(!Array.isArray(items))throw Error('华尔街见闻实时要闻格式无效');
+  const fetched=new Date(now).toISOString(),rows=[];
+  for(const entry of items){
+   const r=entry?.resource;if(!r||r.is_priced)continue;
+   const id=String(r.id||'').trim(),title=cleanText(r.title),summary=cleanText(r.content_short).slice(0,220);
+   const uri=String(r.uri||'').trim(),epoch=number(r.display_time);
+   if(!id||!title||!isChineseTitle(title)||/见闻历|早鸟|最后优惠|限时优惠|免费领取|报名通道|会员专享/.test(title)||!uri.startsWith('https://wallstreetcn.com/')||epoch===null)continue;
+   const ms=epoch*1000;if(ms>now+10*60000||now-ms>7*86400000)continue;
+   const rawImg=String(r.image?.uri||'').replace(/^http:\/\//i,'https://');
+   const images=rawImg.startsWith('https://')?[{url:rawImg}]:[];
+   rows.push({
+    id:'wsc-live:'+id,title,summary,url:uri,source:'华尔街见闻',category:classifyTitle(title,'金融'),
+    published_at:new Date(ms).toISOString(),fetched_at:fetched,kind:'headline',selection:'实时要闻直连',
+    source_type:'media',content_type:summary?'excerpt':'title',images,live_wire:true
+   });
+  }
+  return rows;
+ }
+ function parseSinaHeadlines(payload,defaultCategory='金融',now=Date.now()){
+  const list=payload?.result?.data;
+  if(!Array.isArray(list))throw Error('新浪滚动要闻格式无效');
+  const fetched=new Date(now).toISOString(),rows=[];
+  for(const item of list){
+   const docid=String(item?.docid||item?.oid||'').replace(/[^a-zA-Z0-9:_-]/g,'');
+   const title=cleanText(item?.title),summary=cleanText(item?.intro).slice(0,220);
+   const source=cleanText(item?.media_name)||'新浪资讯';
+   const url=String(item?.url||item?.wapurl||'').trim().replace(/^http:\/\//i,'https://');
+   const epoch=number(item?.ctime);
+   if(!docid||!title||!isChineseTitle(title)||!url.startsWith('https://')||epoch===null)continue;
+   const ms=epoch*1000;if(ms>now+10*60000||now-ms>7*86400000)continue;
+   const rawImg=String(item?.images?.[0]?.u||'').trim().replace(/^http:\/\//i,'https://');
+   const images=rawImg.startsWith('https://')?[{url:rawImg}]:[];
+   rows.push({
+    id:'sina:'+docid,title,summary,url,source,category:classifyTitle(title,defaultCategory),
+    published_at:new Date(ms).toISOString(),fetched_at:fetched,kind:'headline',selection:'实时要闻直连',
+    source_type:'media',content_type:summary?'excerpt':'title',images,live_wire:true
+   });
+  }
+  return rows;
+ }
+ async function fetchJsonWithTimeout(url,fetcher){
   const controller=typeof AbortController!=='undefined'?new AbortController():null;
   const timer=controller?setTimeout(()=>controller.abort(),6000):null;
   try{
-   const url='https://np-listapi.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&pageSize=30&sortEnd=&req_trace='+now;
    const res=await fetcher(url,controller?{signal:controller.signal}:{});
    if(!res?.ok)throw Error('HTTP '+res?.status);
-   return parseWire(await res.json(),now);
+   return await res.json();
   }finally{if(timer)clearTimeout(timer);}
+ }
+ async function fetchWire(now=Date.now(),fetcher=typeof fetch==='function'?fetch:null){
+  if(!fetcher)return [];
+  const url='https://np-listapi.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&pageSize=30&sortEnd=&req_trace='+now;
+  return parseWire(await fetchJsonWithTimeout(url,fetcher),now);
+ }
+ async function fetchSinaRoll(lid,category,num=12,now=Date.now()){
+  if(typeof document==='undefined'||typeof document.createElement!=='function')return [];
+  const cb='__gcSinaRoll'+Date.now()+'_'+(++serial);let payload;
+  window[cb]=d=>{payload=d;};
+  const url=`https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=${lid}&k=&num=${num}&page=1&callback=${cb}&_=${now}`;
+  const data=await loadScript(url,()=>{if(!payload)throw Error('新浪未返回数据');return payload;},[cb],'utf-8');
+  return parseSinaHeadlines(data,category,now);
+ }
+ async function fetchLiveNews(now=Date.now(),fetcher=typeof fetch==='function'?fetch:null){
+  const tasks=[
+   fetcher?fetchWire(now,fetcher):Promise.resolve([]),
+   fetcher?fetchJsonWithTimeout('https://api-one-wscn.awtmt.com/apiv1/content/information-flow?channel=global&accept=article&limit=18',fetcher).then(p=>parseWscnHeadlines(p,now)):Promise.resolve([]),
+   fetchSinaRoll(2511,'全球',10,now),
+   fetchSinaRoll(2515,'科技',10,now),
+   fetchSinaRoll(2516,'金融',12,now)
+  ];
+  const settled=await Promise.allSettled(tasks);
+  const all=settled.flatMap(s=>s.status==='fulfilled'?s.value:[]);
+  all.sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at));
+  const seenTitle=new Set(),seenUrl=new Set(),deduped=[];
+  for(const row of all){
+   const key=row.title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+   if(seenTitle.has(key)||seenUrl.has(row.url))continue;
+   seenTitle.add(key);seenUrl.add(row.url);deduped.push(row);
+  }
+  return deduped;
  }
  function formatAmount(yuan){
   if(typeof yuan!=='number'||!Number.isFinite(yuan))return '—';
@@ -218,6 +299,6 @@ const LiveQuotes=(()=>{
   }
   return null;
  }
- return {codes,providers,parse,valid,fresh,target,refresh,apply,active,normalizeSymbol,parseCustom,fetchCustom,parseWire,fetchWire,formatAmount,parseTurnover,refreshTurnover};
+ return {codes,providers,parse,valid,fresh,target,refresh,apply,active,normalizeSymbol,parseCustom,fetchCustom,parseWire,parseWscnHeadlines,parseSinaHeadlines,fetchWire,fetchLiveNews,formatAmount,parseTurnover,refreshTurnover};
 })();
 if(typeof module!=='undefined')module.exports=LiveQuotes;
