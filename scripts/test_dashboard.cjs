@@ -21,7 +21,7 @@ async function check(snapshot){
  for(const route of ['#/global','#/research','#/research/new','#/changes','#/review']){context.location.hash=route;vm.runInContext('renderRoute(false)',context);assert(!element('#detail-page').innerHTML.includes('没有找到这个页面'),route);assert(element('#detail-page').innerHTML.length>100,route);}
  vm.runInContext("researchItems=[{id:'test-question',title:'Test research',topic:'growth',keywords:[],evidence:[],versions:[],reviews:[],created_at:new Date().toISOString()}]",context);context.location.hash='#/research/test-question';vm.runInContext('renderRoute(false)',context);assert(element('#detail-page').innerHTML.includes('Test research'));assert(element('#detail-page').innerHTML.includes('data-research-review'));vm.runInContext('researchItems=[]',context);context.location.hash='#/overview';vm.runInContext('renderRoute(false)',context);
  assert(element('#home-feed').innerHTML.includes('信息流筛选'));
- for(const [route,expected] of [['#/preferences','YOUR READING PREFERENCES'],['#/events','EVENT TRACKER'],['#/health','DATA RELIABILITY'],['#/topics/chips','近期变化与报道'],['#/calendar','来源覆盖与状态']]){
+ for(const [route,expected] of [['#/preferences','YOUR READING PREFERENCES'],['#/events','EVENT TRACKER'],['#/health','DATA RELIABILITY'],['#/api','/api/v1/brief.json'],['#/topics/chips','近期变化与报道'],['#/calendar','来源覆盖与状态']]){
   context.location.hash=route;vm.runInContext('renderRoute(false)',context);assert(element('#detail-page').innerHTML.includes(expected),route);
  }
  if(snapshot.markets?.length){

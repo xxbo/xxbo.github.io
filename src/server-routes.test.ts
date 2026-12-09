@@ -43,6 +43,36 @@ test('allows all validated dashboard public assets and fresh snapshot JSON', () 
   });
 });
 
+test('resolves AI endpoints (/llms.txt, /openapi.json, /api/v1/*) cleanly', () => {
+  assert.deepEqual(resolvePublicRoute('/llms.txt'), {
+    kind: 'ai-api',
+    target: 'llms.txt',
+    cacheControl: 'no-cache, no-store, must-revalidate',
+  });
+  assert.deepEqual(resolvePublicRoute('/llms-full.txt'), {
+    kind: 'ai-api',
+    target: 'llms-full.txt',
+    cacheControl: 'no-cache, no-store, must-revalidate',
+  });
+  assert.equal(resolvePublicRoute('/openapi.json')?.kind, 'ai-api');
+  assert.equal(resolvePublicRoute('/api/v1')?.target, 'index');
+  assert.equal(resolvePublicRoute('/api/v1/')?.target, 'index');
+  for (const name of ['index', 'brief', 'turnover', 'markets', 'news', 'events', 'calendar']) {
+    assert.deepEqual(resolvePublicRoute(`/api/v1/${name}`), {
+      kind: 'ai-api',
+      target: name,
+      cacheControl: 'no-cache, no-store, must-revalidate',
+    });
+    assert.deepEqual(resolvePublicRoute(`/api/v1/${name}.json`), {
+      kind: 'ai-api',
+      target: name,
+      cacheControl: 'no-cache, no-store, must-revalidate',
+    });
+  }
+  assert.equal(resolvePublicRoute('/api/v1/unknown'), null);
+  assert.equal(resolvePublicRoute('/api/v1/unknown.json'), null);
+});
+
 test('blocks internal source files, scripts, dotfiles, and path traversal', () => {
   const blocked = [
     '/server.ts',
@@ -52,6 +82,7 @@ test('blocks internal source files, scripts, dotfiles, and path traversal', () =
     '/.git/config',
     '/scripts/update_data.py',
     '/scripts/site_artifacts.cjs',
+    '/scripts/ai_api.cjs',
     '/../package.json',
     '/%2e%2e/package.json',
     '/%E0%A4%A',

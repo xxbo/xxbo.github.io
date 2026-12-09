@@ -163,6 +163,7 @@ const CommandPalette=(()=>{
   {id:'page:saved',group:'视图导航',title:'我的收藏',sub:'本机收藏留存的报道',keywords:'saved bookmark 收藏 稍后读',route:'#/saved'},
   {id:'page:preferences',group:'视图导航',title:'阅读偏好与本机备份',sub:'推荐权重、全量数据导出与导入恢复',keywords:'preferences backup export import 偏好 设置 备份 导出 导入',route:'#/preferences'},
   {id:'page:health',group:'视图导航',title:'数据来源与健康',sub:'主备源状态、校验提醒与采集审计',keywords:'health status 数据健康 来源 状态',route:'#/health'},
+  {id:'page:api',group:'视图导航',title:'AI 数据接口',sub:'供大模型、智能体与脚本查询最新行情、两市成交额与财经新闻',keywords:'ai api llms openapi mcp gpt dify coze 接口 智能体 大模型',route:'#/api'},
   {id:'ui:sidebar',group:'界面设置',title:'收起 / 展开左侧导航栏',sub:'切换紧凑图标栏以专注阅读信息流（快捷键 [）',keywords:'sidebar collapse 侧边栏 折叠 收起 展开',action:()=>toggleSidebar()},
   {id:'theme:clear',group:'界面设置',title:'切换主题：清晰白',sub:'清爽浅底 · 高对比阅读',keywords:'theme light clear 主题 清晰白 浅色 日间',action:()=>setThemeChoice('clear')},
   {id:'theme:paper',group:'界面设置',title:'切换主题：暖纸',sub:'柔和纸感 · 长文友好',keywords:'theme paper 主题 暖纸 护眼',action:()=>setThemeChoice('paper')},

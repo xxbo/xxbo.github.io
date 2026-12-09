@@ -65,7 +65,7 @@ function marketPage(m,mode="overview") {
 function renderRoute(scroll=true) {
   let parts;try {parts=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);}catch{parts=['missing'];}
   if(parts[0]==='main')return;
-  const root=parts[0]||'overview';if(root==='overview'&&scroll===false&&typeof splitState!=='undefined'&&splitState.active&&splitState.route&&!splitState.rendering){renderSplitRoute({preserveScroll:true});return;}document.body.classList.toggle('feed-home',root==='overview');syncNavigation(root);const detail=(root==='news'&&parts[2]==='article')||root==='markets'||root==='calendar'||root==='topics'||root==='health'||root==='events'||root==='preferences'||root==='research'||root==='changes'||root==='review'||root==='global';
+  const root=parts[0]||'overview';if(root==='overview'&&scroll===false&&typeof splitState!=='undefined'&&splitState.active&&splitState.route&&!splitState.rendering){renderSplitRoute({preserveScroll:true});return;}document.body.classList.toggle('feed-home',root==='overview');syncNavigation(root);const detail=(root==='news'&&parts[2]==='article')||root==='markets'||root==='calendar'||root==='topics'||root==='health'||root==='api'||root==='events'||root==='preferences'||root==='research'||root==='changes'||root==='review'||root==='global';
   document.body.classList.toggle('detail-mode',detail);$('#detail-page').hidden=!detail;
   if(!detail) {
     if(!['overview','news','watch','saved'].includes(root)){document.body.classList.add('detail-mode');$('#detail-page').hidden=false;$('#detail-page').innerHTML='<div class="paper empty"><h2>没有找到这个页面</h2><a href="#/overview">返回今日概览 →</a></div>';return;}
@@ -73,7 +73,7 @@ function renderRoute(scroll=true) {
     setView(root);document.querySelectorAll('[data-category]').forEach(b=>{b.classList.toggle('selected',b.dataset.category===state.category);b.setAttribute('aria-pressed',String(b.dataset.category===state.category));});
     document.title=(root==='news'&&state.category!=='全部'?state.category+'新闻':'观潮')+' · XXBO 财经与新闻';return;
   }
-  $('#view-label').innerHTML=root==='markets'?'<a href="#/global">全球市场</a> / 行情详情':root==='global'?'<a href="#/global">全球市场</a>':root==='research'?'<a href="#/research">研究桌</a>':root==='changes'?'<a href="#/changes">变化清单</a>':root==='review'?'<a href="#/review">存档与复盘</a>':root==='preferences'?'<a href="#/preferences">阅读偏好</a>':root==='events'?'<a href="#/events">事件追踪</a>':root==='health'?'<a href="#/health">数据健康</a>':root==='topics'?'<a href="#/topics">关注主线</a>':root==='calendar'?'<a href="#/calendar">经济日历</a>':'<a href="#/news/全部">新闻雷达</a> / 报道详情';
+  $('#view-label').innerHTML=root==='markets'?'<a href="#/global">全球市场</a> / 行情详情':root==='global'?'<a href="#/global">全球市场</a>':root==='research'?'<a href="#/research">研究桌</a>':root==='changes'?'<a href="#/changes">变化清单</a>':root==='review'?'<a href="#/review">存档与复盘</a>':root==='preferences'?'<a href="#/preferences">阅读偏好</a>':root==='events'?'<a href="#/events">事件追踪</a>':root==='health'?'<a href="#/health">数据健康</a>':root==='api'?'<a href="#/api">AI 数据接口</a>':root==='topics'?'<a href="#/topics">关注主线</a>':root==='calendar'?'<a href="#/calendar">经济日历</a>':'<a href="#/news/全部">新闻雷达</a> / 报道详情';
   syncNavigation(root);
   if(!state.loaded||(state.data.core_only&&state.hydrationTask&&['review','changes','events','health','topics','calendar'].includes(root))){$('#detail-page').innerHTML='<div class="paper empty">正在读取完整快照…</div>';return;}
   let content;
@@ -88,6 +88,7 @@ function renderRoute(scroll=true) {
   if(root==='preferences')content=preferencesPage();
   if(root==='events')content=eventsPage(parts[1]);
   if(root==='health')content=dataHealthPage();
+  if(root==='api')content=aiApiPage();
   $('#detail-page').innerHTML=content||'<div class="paper empty"><h2>这条内容已不在当前快照中</h2><p>定时更新可能替换旧条目。收藏或已打开过的报道会保留在当前浏览器。</p><a href="#/overview">返回今日概览 →</a></div>';
   $('#saved-count').textContent=Object.keys(state.saved).length;
   if(typeof syncSavedBadges==='function')syncSavedBadges();
@@ -100,6 +101,8 @@ async function handleDetailClick(e){
   if(watch){const id=watch.dataset.watchToggle;state.watch=state.watch.includes(id)?state.watch.filter(x=>x!==id):[...state.watch,id];persist('watch',state.watch);renderWatch();renderRoute(false);}
   if(period){chartPeriod=Number(period.dataset.period);renderRoute(false);}
   const techP=e.target.closest('[data-tech-period]'),overlay=e.target.closest('[data-tech-overlay]');if(techP){techPeriod=Number(techP.dataset.techPeriod);renderRoute(false);}if(overlay){techOverlay=overlay.dataset.techOverlay;renderRoute(false);}
+  const copyApi=e.target.closest('[data-copy-api]');
+  if(copyApi){try{await navigator.clipboard.writeText(copyApi.dataset.copyApi||'');toast('已复制到剪贴板');}catch{toast('复制暂不可用，请手动选中复制');}}
   if(e.target.closest('[data-copy-link]')){try{await navigator.clipboard.writeText(location.href);toast('站内详情链接已复制');}catch{toast('复制暂不可用，可复制地址栏中的链接');}}
 }
 $('#detail-page').addEventListener('click',handleDetailClick);

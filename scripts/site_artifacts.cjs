@@ -1,6 +1,7 @@
 /* Stage and publish the validated news snapshot; the game deploys from its own repository. */
 const fs = require('node:fs');
 const path = require('node:path');
+const { buildAiArtifacts } = require('./ai_api.cjs');
 const DASHBOARD = Object.freeze([
   'intraday.js', 'news-media.js', 'split-reader.js', 'feed.js', 'home-feed.js', 'feed.css',
   'live-quotes.js', 'global.js', 'global-pages.js', 'desk.js', 'desk-pages.js', 'ui.js',
@@ -87,6 +88,12 @@ function assemble(dashboard,target,provenance) {
   try {
     const full = JSON.parse(fs.readFileSync(path.join(dashboard, 'data/dashboard.json'), 'utf8'));
     fs.writeFileSync(path.join(target, 'data/dashboard-core.json'), JSON.stringify(buildCoreSnapshot(full)) + '\n');
+    const aiFiles = buildAiArtifacts(full);
+    for (const [relPath, content] of Object.entries(aiFiles)) {
+      const outPath = path.join(target, relPath);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, content);
+    }
   } catch {
     // Minimal synthetic fixtures in unit tests may store non-JSON placeholder strings in data/dashboard.json.
   }

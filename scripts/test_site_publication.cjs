@@ -25,6 +25,10 @@ function api(runs,artifact={name:'dashboard-public',expired:false}){return {rest
   assert.equal(fs.readFileSync(path.join(target,'rail/index.html'),'utf8'),'rail/index.html');
   const assembledCore=JSON.parse(fs.readFileSync(path.join(target,'data/dashboard-core.json'),'utf8'));
   assert.equal(assembledCore.core_only,true);assert(!('reader_text' in assembledCore.news[0]));
+  for(const aiRel of ['llms.txt','llms-full.txt','openapi.json','api/v1/index.json','api/v1/brief.json','api/v1/turnover.json','api/v1/markets.json','api/v1/news.json','api/v1/events.json','api/v1/calendar.json']){
+   assert(fs.existsSync(path.join(target,aiRel)),`expected assembled site to contain ${aiRel}`);
+  }
+  assert.equal(JSON.parse(fs.readFileSync(path.join(target,'openapi.json'),'utf8')).openapi,'3.1.0');
   assert(!fs.existsSync(path.join(target,'rail/ui.js')));assert(!fs.existsSync(path.join(target,'rust')));
   assert.equal(JSON.parse(fs.readFileSync(path.join(target,'deployment.json'))).game.repository,'xxbo/rail-city');
   assert.throws(()=>assemble(snapshot,target,{dashboard:{sha:SHA('b'),runId:'2'}}),/empty/);

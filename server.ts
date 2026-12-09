@@ -9,6 +9,15 @@ const require = createRequire(import.meta.url);
 const { buildCoreSnapshot } = require('./scripts/site_artifacts.cjs') as {
   buildCoreSnapshot: (data: unknown) => unknown;
 };
+const { DEFAULT_SITE_URL, queryAiEndpoint } = require('./scripts/ai_api.cjs') as {
+  DEFAULT_SITE_URL: string;
+  queryAiEndpoint: (
+    endpointId: string,
+    data: unknown,
+    query: Record<string, unknown>,
+    options?: { siteUrl?: string },
+  ) => { contentType: string; body: string } | null;
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,10 +25,51 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = Number(process.env.PORT) || 3000;
 const host = '0.0.0.0';
-let cachedCoreMtime = -1;
+let cachedSnapshotMtime = -1;
+let cachedSnapshotData: unknown = null;
 let cachedCoreJson = '';
 
+function loadDashboardSnapshot(): { data: unknown; coreJson: string } {
+  const fullPath = path.join(__dirname, 'data/dashboard.json');
+  const stat = fs.statSync(fullPath);
+  if (stat.mtimeMs !== cachedSnapshotMtime || !cachedSnapshotData || !cachedCoreJson) {
+    const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    cachedSnapshotData = raw;
+    cachedCoreJson = JSON.stringify(buildCoreSnapshot(raw));
+    cachedSnapshotMtime = stat.mtimeMs;
+  }
+  return { data: cachedSnapshotData, coreJson: cachedCoreJson };
+}
+
+function resolveRequestSiteUrl(req: express.Request): string {
+  const hostHeader = req.get('host') || '';
+  if (/^[a-zA-Z0-9.:-]+$/.test(hostHeader)) {
+    const proto = req.get('x-forwarded-proto') === 'https' ? 'https' : req.protocol || 'http';
+    return `${proto}://${hostHeader}`;
+  }
+  return DEFAULT_SITE_URL;
+}
+
 app.disable('x-powered-by');
+
+app.use((req, res, next) => {
+  const isCorsPublic =
+    req.path === '/api/health' ||
+    req.path.startsWith('/api/v1') ||
+    req.path === '/llms.txt' ||
+    req.path === '/llms-full.txt' ||
+    req.path === '/openapi.json';
+  if (isCorsPublic) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+  }
+  next();
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
@@ -57,14 +107,25 @@ app.use((req, res, next) => {
 
   if (resolved.kind === 'dashboard-core') {
     try {
-      const fullPath = path.join(__dirname, resolved.target);
-      const stat = fs.statSync(fullPath);
-      if (stat.mtimeMs !== cachedCoreMtime || !cachedCoreJson) {
-        const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-        cachedCoreJson = JSON.stringify(buildCoreSnapshot(raw));
-        cachedCoreMtime = stat.mtimeMs;
+      const { coreJson } = loadDashboardSnapshot();
+      res.status(200).type('application/json; charset=utf-8').send(coreJson);
+    } catch (err) {
+      next(err);
+    }
+    return;
+  }
+
+  if (resolved.kind === 'ai-api') {
+    try {
+      const { data } = loadDashboardSnapshot();
+      const result = queryAiEndpoint(resolved.target, data, req.query as Record<string, unknown>, {
+        siteUrl: resolveRequestSiteUrl(req),
+      });
+      if (!result) {
+        next();
+        return;
       }
-      res.status(200).type('application/json; charset=utf-8').send(cachedCoreJson);
+      res.status(200).type(result.contentType).send(result.body);
     } catch (err) {
       next(err);
     }
