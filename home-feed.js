@@ -42,13 +42,60 @@ function feedTurnoverMarkup(){
  const ratio=Number.isFinite(t.previous_total)&&t.previous_total>0?Math.min(100,Math.max(2,t.total/t.previous_total*100)):0;
  return `<div class="feed-turnover" id="feed-turnover" aria-label="沪深两市成交额与昨日对比"><div class="feed-turnover-row"><div class="feed-turnover-main"><div class="feed-turnover-head"><strong>沪深两市成交额</strong><span>${esc(sessionNote)}${splitNote?' · '+esc(splitNote):''}${t.status==='cached'?' · 沿用缓存':''}</span></div><b class="feed-turnover-total">${esc(formatTurnoverYuan(t.total))}</b></div><div class="feed-turnover-compare"><span class="feed-turnover-delta ${tone}">${esc(basisLabel)} ${esc(action+pctTxt)}</span><small>${esc(refNote)}</small></div></div>${ratio?`<div class="feed-turnover-meter" title="占昨日全天成交额 ${(t.total/t.previous_total*100).toFixed(1)}%"><span class="${tone}" style="width:${ratio.toFixed(1)}%"></span></div>`:''}</div>`;
 }
+function feedMarketPulseMarkup(){
+ const b=state.data?.market_breadth,sb=state.data?.southbound,mg=state.data?.margin;
+ if(!b&&!sb&&!mg)return '';
+ let breadthHtml='';
+ if(b&&Number.isFinite(b.up_count)&&Number.isFinite(b.down_count)){
+  const flat=Number(b.flat_count)||0,tot=Math.max(1,(b.up_count||0)+(b.down_count||0)+flat);
+  const upW=(b.up_count/tot*100).toFixed(1),flatW=(flat/tot*100).toFixed(1),downW=(b.down_count/tot*100).toFixed(1);
+  const med=Number.isFinite(b.median_change_pct)?b.median_change_pct:null;
+  const medTone=med>0?'up':med<0?'down':'';
+  const medTxt=med!==null?`${med>0?'+':''}${med.toFixed(2)}%`:'—';
+  breadthHtml=`<div class="feed-pulse-breadth"><div class="feed-pulse-line"><span class="feed-pulse-item">涨跌 <b class="up">${b.up_count.toLocaleString('en-US')}</b><i class="feed-pulse-slash">/</i><b class="down">${b.down_count.toLocaleString('en-US')}</b>${flat?`<small>（平 ${flat}）</small>`:''}</span><span class="feed-pulse-item">涨跌停 <b class="up">${Number(b.limit_up_count)||0}</b><i class="feed-pulse-slash">/</i><b class="down">${Number(b.limit_down_count)||0}</b></span><span class="feed-pulse-item">全市场中位数 <b class="${medTone}">${esc(medTxt)}</b></span></div><div class="feed-breadth-bar" aria-hidden="true"><span class="up" style="width:${upW}%"></span><span class="flat" style="width:${flatW}%"></span><span class="down" style="width:${downW}%"></span></div></div>`;
+ }
+ const flowParts=[];
+ if(sb&&Number.isFinite(sb.net_inflow_yuan)){
+  const yi=Number.isFinite(sb.net_inflow_yi)?sb.net_inflow_yi:sb.net_inflow_yuan/1e8;
+  const sbTone=yi>0?'up':yi<0?'down':'';
+  const sbSign=yi>0?'+':'';
+  const sbDate=(sb.date||'').slice(5);
+  flowParts.push(`<span class="feed-pulse-item">南向净流入 <b class="${sbTone}">${sbSign}${yi.toFixed(2)} 亿</b>${sbDate?`<small>${esc(sbDate)}${sb.realtime===false?' 结算':''}</small>`:''}</span>`);
+ }
+ if(mg&&Number.isFinite(mg.total_yuan)){
+  const dYuan=Number(mg.delta_yuan)||0,mgTone=dYuan>0?'up':dYuan<0?'down':'';
+  const dSign=dYuan>0?'+':'';
+  const dTxt=dSign+formatTurnoverYuan(dYuan);
+  const mgDate=(mg.date||'').slice(5);
+  flowParts.push(`<span class="feed-pulse-item">两融余额 <b>${esc(formatTurnoverYuan(mg.total_yuan))}</b><small>（较前日 <em class="${mgTone}">${esc(dTxt)}</em>${mgDate?' · '+esc(mgDate):''}）</small></span>`);
+ }
+ const flowHtml=flowParts.length?`<div class="feed-pulse-flows">${flowParts.join('')}</div>`:'';
+ return `<div class="feed-market-pulse" id="feed-market-pulse" aria-label="盘面广度与跨市场资金">${breadthHtml}${flowHtml}</div>`;
+}
+function feedEtfMomentumCard(item){
+ const rows=Array.isArray(item.rows)?item.rows:[];
+ if(!rows.length)return '';
+ const asof=rows[0]?.asof||'';
+ return `<article class="feed-card feed-etf-card" data-feed-key="${esc(item.key)}" data-feed-type="etf_momentum">${feedMeta('market','核心 ETF 20 日动量排序','','按 20 日涨跌幅降序 · MA20 趋势与跨境 IOPV 折溢价')}<div class="feed-etf-table" role="table" aria-label="核心 ETF 20 日动量排序"><div class="feed-etf-head" role="row"><span>排名 / 标的</span><span>最新价 / 今日</span><span>20 日涨跌</span><span>MA20 位置</span><span>IOPV 折溢价</span></div>${rows.map((r,idx)=>{
+  const rank=r.rank||(idx+1);
+  const dayTone=direction(r.change_pct),retTone=direction(r.return_20d_pct);
+  const prem=Number.isFinite(r.iopv_premium_pct)?r.iopv_premium_pct:null;
+  const premHigh=r.cross_border&&prem!==null&&Math.abs(prem)>=3;
+  const premLabel=prem===null?'—':`${prem>0?'溢价 +':prem<0?'折价 ':''}${prem.toFixed(2)}%`;
+  const premClass=premHigh?(prem>0?'is-warn':'is-discount'):r.cross_border?'is-cross':'';
+  const priceDigits=r.price<2?3:r.price<10?3:2;
+  const priceStr=Number.isFinite(r.price)?r.price.toFixed(priceDigits):'—';
+  const maStr=Number.isFinite(r.ma20)?r.ma20.toFixed(priceDigits):'—';
+  return `<a class="feed-etf-row" role="row" href="https://gu.qq.com/${esc(r.id)}" target="_blank" rel="noopener noreferrer"><div class="feed-etf-name" role="cell"><span class="feed-etf-rank">#${rank}</span><div><strong>${esc(r.name)}${r.cross_border?'<em class="feed-etf-cross">跨境</em>':''}</strong><small>${esc(r.code)}</small></div></div><div class="feed-etf-num" role="cell"><b>${esc(priceStr)}</b><span class="${dayTone}">${signed(r.change_pct)}</span></div><div class="feed-etf-ret ${retTone}" role="cell">${signed(r.return_20d_pct)}</div><div class="feed-etf-ma" role="cell"><span class="feed-ma-tag ${r.above_ma20?'above':'below'}">${r.above_ma20?'站上 MA20':'跌破 MA20'}</span><small>MA20 ${esc(maStr)}</small></div><div class="feed-etf-iopv ${premClass}" role="cell"><b>${esc(premLabel)}</b>${Number.isFinite(r.iopv)?`<small>IOPV ${r.iopv.toFixed(3)}</small>`:''}</div></a>`;
+ }).join('')}</div><div class="feed-card-foot"><span>固定观察池（588200 / 159915 / 159740 / 518880 / 515180 / 159632）${asof?' · 截至 '+esc(asof):''}</span><a href="#/watch">管理我的自选 ${feedIcon('arrow')}</a></div></article>`;
+}
 function feedMarketsCard(item){
  const world=item.region==='world',all=state.data.markets||[];
  const worldOrder=['usSPX','volVIX','fxUSDCNH','goldUS','cryptoBTC','rateUS10Y','jpN225','deDAX','fxUSDCNY'];
  const ids=world?worldOrder.filter(id=>all.some(m=>m.id===id)).slice(0,6):feedRegion==='A股'?['sh000001','sz399006','sh000688']:feedRegion==='港股'?['hkHSI','hkHSTECH']:['usSPX','usIXIC','usDJI'];
  const rows=ids.map(id=>all.find(m=>m.id===id)).filter(Boolean).map(m=>world?m:Intraday.latest(m));
  const tabs=world?'':`<div class="feed-region-tabs" role="group" aria-label="大盘地区">${['A股','港股','美股'].map(r=>`<button data-feed-region="${r}" class="${feedRegion===r?'selected':''}" aria-pressed="${feedRegion===r}">${r}</button>`).join('')}</div>`;
- return `<article class="feed-card feed-market-card" data-feed-key="${item.key}" data-feed-type="market">${feedMeta('market',world?'全球跨资产与风险观察':'大盘概况')}<div class="feed-market-heading"><div><h2>${world?'全球主要资产与风向标':feedRegion==='A股'?'A 股核心指数':feedRegion+'核心指数'}</h2>${world?'':'<div class="feed-minute-heading">一分钟真实分时 <span>开盘期间每 60 秒自动核验</span></div>'}</div>${tabs}</div><div class="feed-quotes">${rows.map(m=>`<a class="feed-quote" href="#/markets/${encodeURIComponent(m.id)}"><div class="feed-quote-head"><div class="feed-quote-name"><b>${esc(m.name)}</b><span>${esc(marketQuoteLabel(m))}</span></div><div class="feed-quote-numbers"><strong>${marketPrice(m)}</strong><span class="feed-quote-change ${marketTone(m)}">${marketDelta(m)}</span></div></div><div class="feed-quote-chart">${world?globalSparkline(m):Intraday.chart(m)}</div></a>`).join('')||'<p class="feed-empty">报价暂不可用。</p>'}</div>${world?'':feedTurnoverMarkup()}<div class="feed-card-foot"><span class="feed-quote-status" id="${world?'feed-world-clock':'feed-quote-clock'}">${world?'各市场采用各自最近有效报价':feedRegion!=='A股'?'分时截至时间见各图 · '+feedRegion:state.liveQuotesBusy?'A股直连更新中…':state.liveQuotesReport?`A股直连 ${state.liveQuotesReport.freshCount}/3 · ${fmt(state.liveQuotesReport.at)}`:'快照 '+fmt(state.data.generated_at)}</span><a href="#/global">完整行情 ${feedIcon('arrow')}</a></div></article>`;
+ return `<article class="feed-card feed-market-card" data-feed-key="${item.key}" data-feed-type="market">${feedMeta('market',world?'全球跨资产与风险观察':'大盘概况')}<div class="feed-market-heading"><div><h2>${world?'全球主要资产与风向标':feedRegion==='A股'?'A 股核心指数':feedRegion+'核心指数'}</h2>${world?'':'<div class="feed-minute-heading">一分钟真实分时 <span>开盘期间每 60 秒自动核验</span></div>'}</div>${tabs}</div><div class="feed-quotes">${rows.map(m=>`<a class="feed-quote" href="#/markets/${encodeURIComponent(m.id)}"><div class="feed-quote-head"><div class="feed-quote-name"><b>${esc(m.name)}</b><span>${esc(marketQuoteLabel(m))}</span></div><div class="feed-quote-numbers"><strong>${marketPrice(m)}</strong><span class="feed-quote-change ${marketTone(m)}">${marketDelta(m)}</span></div></div><div class="feed-quote-chart">${world?globalSparkline(m):Intraday.chart(m)}</div></a>`).join('')||'<p class="feed-empty">报价暂不可用。</p>'}</div>${world?'':feedTurnoverMarkup()+feedMarketPulseMarkup()}<div class="feed-card-foot"><span class="feed-quote-status" id="${world?'feed-world-clock':'feed-quote-clock'}">${world?'各市场采用各自最近有效报价':feedRegion!=='A股'?'分时截至时间见各图 · '+feedRegion:state.liveQuotesBusy?'A股直连更新中…':state.liveQuotesReport?`A股直连 ${state.liveQuotesReport.freshCount}/3 · ${fmt(state.liveQuotesReport.at)}`:'快照 '+fmt(state.data.generated_at)}</span><a href="#/global">完整行情 ${feedIcon('arrow')}</a></div></article>`;
 }
 function feedWireCard(item){
  const rows=item.articles||[];if(!rows.length)return '';
@@ -153,6 +200,7 @@ function setupFeedObservers(){
 }
 function renderFeedItem(item){
  if(item.type==='market')return feedMarketsCard(item);
+ if(item.type==='etf_momentum')return feedEtfMomentumCard(item);
  if(item.type==='wire')return feedWireCard(item);
  if(item.type==='mover')return feedMoverCard(item);
  if(item.type==='calendar')return feedCalendarCard(item);
@@ -202,6 +250,19 @@ function patchTurnoverBar(){
  }
  const pulse=document.getElementById('feed-mini-pulse');
  if(pulse)pulse.outerHTML=feedMiniPulseMarkup();
+}
+function patchMarketPulse(){
+ const html=feedMarketPulseMarkup(),existing=document.getElementById('feed-market-pulse');
+ if(existing&&html)existing.outerHTML=html;
+ else if(!existing&&html){
+  const anchor=document.getElementById('feed-turnover')||document.querySelector('#home-feed .feed-market-card[data-feed-key="market:overview"] .feed-quotes');
+  anchor?.insertAdjacentHTML?.('afterend',html);
+ }
+ const etfRows=state.data?.etf_momentum;
+ const etfEl=document.querySelector('#home-feed .feed-etf-card[data-feed-key="market:etf-momentum"]');
+ if(etfEl&&Array.isArray(etfRows)&&etfRows.length===6){
+  etfEl.outerHTML=feedEtfMomentumCard({key:'market:etf-momentum',type:'etf_momentum',rows:etfRows});
+ }
 }
 function patchMinuteCharts(){
  const card=document.querySelector('#home-feed .feed-market-card[data-feed-key="market:overview"]');

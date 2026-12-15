@@ -1294,4 +1294,268 @@ body.feed-home:not(.detail-mode) .content > :not(.intro):not(#home-feed):not(foo
   }
 }
 
+/* Market Breadth, Limit-Up/Down, Median & Capital Flows Strip */
+.feed-market-pulse {
+  margin-top: 8px;
+  padding: 11px 15px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+}
+
+.feed-pulse-line,
+.feed-pulse-flows {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.feed-pulse-flows {
+  padding-top: 7px;
+  border-top: 1px dashed var(--line);
+}
+
+.feed-pulse-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.feed-pulse-item b,
+.feed-pulse-item em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.feed-pulse-item b.up,
+.feed-pulse-item em.up {
+  color: var(--red);
+}
+
+.feed-pulse-item b.down,
+.feed-pulse-item em.down {
+  color: var(--green);
+}
+
+.feed-pulse-item small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.feed-pulse-slash {
+  font-style: normal;
+  color: var(--muted);
+  margin: 0 1px;
+}
+
+.feed-breadth-bar {
+  display: flex;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-soft);
+  gap: 1px;
+}
+
+.feed-breadth-bar .up {
+  background: var(--red);
+}
+
+.feed-breadth-bar .flat {
+  background: var(--line-strong);
+}
+
+.feed-breadth-bar .down {
+  background: var(--green);
+}
+
+/* Core ETF 20-Day Momentum & Cross-Border IOPV Card */
+.feed-etf-card {
+  cursor: default;
+}
+
+.feed-etf-table {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.feed-etf-head,
+.feed-etf-row {
+  display: grid;
+  grid-template-columns: minmax(135px, 1.45fr) minmax(88px, 1fr) minmax(76px, 0.85fr) minmax(96px, 1fr) minmax(100px, 1.05fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.feed-etf-head {
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.feed-etf-head span:nth-child(n+2),
+.feed-etf-num,
+.feed-etf-ret,
+.feed-etf-ma,
+.feed-etf-iopv {
+  text-align: right;
+}
+
+.feed-etf-row {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transition: background-color 120ms var(--ease);
+}
+
+.feed-etf-row:last-child {
+  border-bottom: none;
+}
+
+.feed-etf-row:hover {
+  background: var(--surface-soft);
+}
+
+.feed-etf-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.feed-etf-rank {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  width: 22px;
+  flex-shrink: 0;
+}
+
+.feed-etf-name strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.feed-etf-cross {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--accent);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+}
+
+.feed-etf-name small,
+.feed-etf-ma small,
+.feed-etf-iopv small {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.feed-etf-num b {
+  display: block;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-etf-num span {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-etf-ret {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-ma-tag {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.feed-ma-tag.above {
+  color: var(--red);
+}
+
+.feed-ma-tag.below {
+  color: var(--green);
+}
+
+.feed-etf-iopv b {
+  display: block;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-etf-iopv.is-cross b {
+  color: var(--ink);
+}
+
+.feed-etf-iopv.is-warn b {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.feed-etf-iopv.is-discount b {
+  color: var(--green);
+  font-weight: 700;
+}
+
+@media (max-width: 680px) {
+  .feed-etf-head {
+    display: none;
+  }
+  .feed-etf-row {
+    grid-template-columns: 1.3fr 0.9fr 0.9fr;
+    row-gap: 6px;
+  }
+  .feed-etf-ma {
+    text-align: left;
+    grid-column: 1 / 2;
+    padding-left: 31px;
+  }
+  .feed-etf-iopv {
+    grid-column: 2 / 4;
+  }
+}
+
+
 

@@ -26,6 +26,12 @@ from calendar_results import collect_results
 from global_markets import INSTRUMENTS, meta as global_meta
 from market_adapters import NAMES, quote_candidates, history_candidates, session_key, mark_partial
 from market_turnover import turnover_candidates, validate_turnover
+from market_pulse import (
+    breadth_candidates, validate_breadth,
+    southbound_candidates, validate_southbound,
+    margin_candidates, validate_margin,
+    etf_momentum_candidates, validate_etf_momentum,
+)
 from data_health import run_chain, validate_quote, validate_history, validate_news, validate_calendar, classify_news, date_time, finite
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -337,6 +343,39 @@ def news_candidates():
     return result
 
 
+def pulse_jobs(request_fn, now, previous):
+    old_b = previous.get('market_breadth') or {}
+    old_s = previous.get('southbound') or {}
+    old_m = previous.get('margin') or {}
+    old_e = previous.get('etf_momentum') or []
+    return {
+        'pulse:breadth': (
+            breadth_candidates(request_fn, now),
+            [old_b] if isinstance(old_b.get('up_count'), int) and (old_b.get('total_active') or 0) >= 3000 else [],
+            lambda rows, o=old_b: validate_breadth(rows, now, o),
+            lambda rows: [(r.get('date'), r.get('up_count'), r.get('down_count'), r.get('median_change_pct')) for r in rows],
+        ),
+        'pulse:southbound': (
+            southbound_candidates(request_fn, now),
+            [old_s] if finite(old_s.get('net_inflow_yuan')) else [],
+            lambda rows, o=old_s: validate_southbound(rows, now, o),
+            lambda rows: [(r.get('date'), r.get('net_inflow_yuan')) for r in rows],
+        ),
+        'pulse:margin': (
+            margin_candidates(request_fn, now),
+            [old_m] if finite(old_m.get('total_yuan')) and old_m['total_yuan'] > 1e11 else [],
+            lambda rows, o=old_m: validate_margin(rows, now, o),
+            lambda rows: [(r.get('date'), r.get('total_yuan'), r.get('delta_yuan')) for r in rows],
+        ),
+        'pulse:etf': (
+            etf_momentum_candidates(request_fn, now),
+            old_e if isinstance(old_e, list) and len(old_e) == 6 else [],
+            lambda rows, o=old_e: validate_etf_momentum(rows, now, o),
+            lambda rows: [(r.get('code'), r.get('price'), r.get('return_20d_pct'), r.get('iopv_premium_pct')) for r in rows],
+        ),
+    }
+
+
 def collect_dashboard(previous,now):
     old_states={s['id']:s for s in previous.get('sources',[])}
     old_markets={m['id']:m for m in previous.get('markets',[])}
@@ -355,6 +394,7 @@ def collect_dashboard(previous,now):
     t_chain=turnover_candidates(request,now)
     if t_chain:
         jobs['turnover:cn']=(t_chain,[old_turn] if finite(old_turn.get('total')) and old_turn['total']>0 else [],lambda rows,o=old_turn:validate_turnover(rows,now,o),lambda rows:[(r.get('date'),r.get('time'),r.get('total')) for r in rows])
+    jobs.update(pulse_jobs(request,now,previous))
     is_zh_row=lambda r:len(re.findall(r'[\u3400-\u9fff]',str(r.get('title') or '')))>=2 and len(re.findall(r'[\u3400-\u9fff]',str(r.get('title') or '')))>=len(re.findall(r'[A-Za-z]',str(r.get('title') or '')))*.2
     for key,chain in news_candidates().items():
         prior=[r for r in previous.get('news',[]) if r.get('feed_id')==key and is_zh_row(r)]
@@ -369,6 +409,7 @@ def collect_dashboard(previous,now):
         chain,prior,validator,signature=job
         return run_chain(key,chain,prior,old_states.get(key,{}),now,validator,signature,prefer_latest=key in ('quote:sh000001','quote:sz399006','quote:sh000688','turnover:cn'))
     minute_rows={}
+    strip_meta=lambda row:{k:v for k,v in row.items() if k not in ('feed_id','adapter','data_state')}
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         futures={pool.submit(collect,key,job):key for key,job in jobs.items()}
         for future in concurrent.futures.as_completed(futures):
@@ -385,9 +426,28 @@ def collect_dashboard(previous,now):
                     minute_rows[key.split(':',1)[1]]={**rows[0],'status':'ok' if status['status']=='ok' else 'cached','fetched_at':status.get('last_success')}
             elif key=='turnover:cn':
                 if rows:
-                    t_row={k:v for k,v in rows[0].items() if k not in ('feed_id','adapter','data_state')}
+                    t_row=strip_meta(rows[0])
                     t_row['status']='ok' if status['status']=='ok' else 'cached'
                     result['turnover']=t_row
+            elif key=='pulse:breadth':
+                if rows:
+                    b_row=strip_meta(rows[0])
+                    b_row['status']='ok' if status['status']=='ok' else 'cached'
+                    result['market_breadth']=b_row
+            elif key=='pulse:southbound':
+                if rows:
+                    s_row=strip_meta(rows[0])
+                    s_row['status']='ok' if status['status']=='ok' else 'cached'
+                    result['southbound']=s_row
+            elif key=='pulse:margin':
+                if rows:
+                    m_row=strip_meta(rows[0])
+                    m_row['status']='ok' if status['status']=='ok' else 'cached'
+                    result['margin']=m_row
+            elif key=='pulse:etf':
+                if rows:
+                    e_state='ok' if status['status']=='ok' else 'cached'
+                    result['etf_momentum']=[{**strip_meta(r),'status':e_state} for r in rows]
             elif key.startswith('calendar:'):
                 # Expiry is housekeeping, not a successful source check.
                 rows,_=validate_calendar(rows,now)

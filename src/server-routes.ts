@@ -44,6 +44,7 @@ export interface ResolvedRoute {
 const AI_API_ENDPOINTS: ReadonlySet<string> = new Set([
   'index',
   'brief',
+  'pulse',
   'turnover',
   'markets',
   'news',

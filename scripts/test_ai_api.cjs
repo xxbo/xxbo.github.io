@@ -7,6 +7,11 @@ const {
   buildAiArtifacts,
   queryAiEndpoint,
   formatTurnover,
+  formatMarketBreadth,
+  formatSouthbound,
+  formatMargin,
+  formatCoreEtfMomentum,
+  buildCustomStockQueryGuide,
 } = require('./ai_api.cjs');
 const HomeFeed = require('../feed.js');
 
@@ -21,6 +26,7 @@ const expectedFiles = [
   'openapi.json',
   'api/v1/index.json',
   'api/v1/brief.json',
+  'api/v1/pulse.json',
   'api/v1/turnover.json',
   'api/v1/markets.json',
   'api/v1/news.json',
@@ -31,32 +37,38 @@ assert.deepEqual(Object.keys(artifacts).sort(), expectedFiles.sort());
 
 // Token-efficiency bounds
 assert(
-  Buffer.byteLength(artifacts['llms.txt'], 'utf8') < 60 * 1024,
-  'llms.txt must stay compact (<60 KB) for single-pass LLM web fetch',
+  Buffer.byteLength(artifacts['llms.txt'], 'utf8') < 65 * 1024,
+  'llms.txt must stay compact (<65 KB) for single-pass LLM web fetch',
 );
 assert(
-  Buffer.byteLength(artifacts['api/v1/brief.json'], 'utf8') < 160 * 1024,
-  'api/v1/brief.json must stay compact (<160 KB)',
+  Buffer.byteLength(artifacts['api/v1/brief.json'], 'utf8') < 180 * 1024,
+  'api/v1/brief.json must stay compact (<180 KB)',
 );
-assert(artifacts['llms.txt'].includes('## 一、沪深两市资金量（大盘成交额）'));
+assert(artifacts['llms.txt'].includes('## 一、A 股盘面温度、资金量与跨市场资金'));
+assert(artifacts['llms.txt'].includes('## 二、核心 ETF 20 日动量排序与跨境 IOPV 折溢价'));
+assert(artifacts['llms.txt'].includes('## AI 自主查询任意自选股 / ETF 实时行情说明'));
+assert(artifacts['llms.txt'].includes('https://web.ifzq.gtimg.cn/appstock/app/kline/kline'));
 assert(artifacts['llms.txt'].includes('https://xxbo.github.io/api/v1/brief.json'));
 
-// OpenAPI 3.1 validation
+// OpenAPI 3.1 validation (including custom stock query tool)
 const openapi = JSON.parse(artifacts['openapi.json']);
 assert.equal(openapi.openapi, '3.1.0');
 assert.equal(openapi.info.version, API_VERSION);
 assert.equal(openapi.servers[0].url, 'https://xxbo.github.io');
 for (const p of [
   '/api/v1/brief.json',
+  '/api/v1/pulse.json',
   '/api/v1/turnover.json',
   '/api/v1/markets.json',
   '/api/v1/news.json',
   '/api/v1/events.json',
   '/api/v1/calendar.json',
   '/api/v1/index.json',
+  '/appstock/app/kline/kline',
 ]) {
   assert(openapi.paths[p]?.get?.operationId, `missing OpenAPI GET operation for ${p}`);
 }
+assert.equal(openapi.paths['/appstock/app/kline/kline'].get.servers[0].url, 'https://web.ifzq.gtimg.cn');
 
 // Brief & Markets structure validation
 const brief = JSON.parse(artifacts['api/v1/brief.json']);
@@ -226,4 +238,70 @@ assert(filteredCal.items[0].surprise.includes('+0.1'));
 
 assert.equal(queryAiEndpoint('nonexistent', synthetic, {}), null);
 
-console.log('AI API checks: llms.txt, OpenAPI 3.1, turnover comparison, technical metrics, Chinese-only filtering, and query filters passed.');
+// 4. Validate market breadth, southbound, margin, core ETF 20d momentum + IOPV, and custom stock query guide
+const breadthOut = formatMarketBreadth({
+  date: '2026-12-14',
+  up_count: 3335,
+  down_count: 1704,
+  flat_count: 184,
+  limit_up_count: 46,
+  limit_down_count: 16,
+  median_change_pct: 0.63,
+});
+assert.equal(breadthOut.available, true);
+assert.equal(breadthOut.median_change_pct, 0.63);
+assert(breadthOut.summary_text.includes('全市场涨跌幅中位数 +0.63%'));
+
+const sbOut = formatSouthbound({
+  date: '2026-12-14',
+  net_inflow_yuan: 3756000000,
+  net_inflow_yi: 37.56,
+  sh_net_inflow_yuan: 2576000000,
+  sz_net_inflow_yuan: 1180000000,
+  realtime: true,
+});
+assert.equal(sbOut.available, true);
+assert.equal(sbOut.direction, '净流入');
+assert(sbOut.summary_text.includes('+37.56 亿元'));
+
+const marginOut = formatMargin({
+  date: '2026-12-11',
+  previous_date: '2026-12-10',
+  total_yuan: 2226760000000,
+  rzye_yuan: 2196970000000,
+  rqye_yuan: 29790000000,
+  previous_total_yuan: 2236180000000,
+  delta_yuan: -9420000000,
+  delta_pct: -0.42,
+});
+assert.equal(marginOut.available, true);
+assert.equal(marginOut.direction, '减少');
+assert(marginOut.summary_text.includes('2.23 万亿元'));
+
+const etfOut = formatCoreEtfMomentum([
+  { code: '159740', id: 'sz159740', name: '恒生科技ETF', cross_border: true, price: 0.446, change_pct: 2.06, return_20d_pct: -4.5, ma20: 0.437, above_ma20: true, iopv: 0.4478, iopv_premium_pct: -0.4 },
+  { code: '588200', id: 'sh588200', name: '科创芯片ETF', cross_border: false, price: 0.903, change_pct: -1.1, return_20d_pct: 10.8, ma20: 0.887, above_ma20: true, iopv: 0.9041, iopv_premium_pct: -0.12 },
+  { code: '159632', id: 'sz159632', name: '纳斯达克ETF', cross_border: true, price: 2.299, change_pct: 2.04, return_20d_pct: -4.05, ma20: 2.34, above_ma20: false, iopv: 1.9972, iopv_premium_pct: 15.11 },
+]);
+assert.equal(etfOut.available, true);
+assert.deepEqual(etfOut.items.map((x) => x.code), ['588200', '159632', '159740']);
+assert.equal(etfOut.items[0].ma20_status, '站上 MA20');
+assert.equal(etfOut.items[1].ma20_status, '跌破 MA20');
+assert.equal(etfOut.cross_border_iopv.length, 2);
+assert.equal(etfOut.cross_border_iopv[0].high_premium_warning, true);
+
+const guide = buildCustomStockQueryGuide();
+assert(guide.kline_and_quote_url_template.includes('web.ifzq.gtimg.cn'));
+assert.equal(guide.json_response_mapping.qt_fields['78'], '场内 ETF 实时 IOPV（基金份额参考净值）');
+
+const LiveQuotes = require('../live-quotes.js');
+const parsedSb = LiveQuotes.parseSouthboundPayload({
+  data: {
+    sh2hk: { date2: '2026-12-14', netBuyAmt: 200000, buySellAmt: 2500000 },
+    sz2hk: { date2: '2026-12-14', netBuyAmt: 100000, buySellAmt: 1500000 },
+  },
+});
+assert.equal(parsedSb.net_inflow_yi, 30);
+
+console.log('AI API checks: llms.txt, OpenAPI 3.1, pulse/breadth/southbound/margin, core ETF 20d momentum + IOPV, custom stock query spec, and query filters passed.');
+

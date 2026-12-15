@@ -96,16 +96,25 @@ async function check(snapshot){
   vm.runInContext('toggleSidebar()',context);
   assert.equal(JSON.parse(storage.get('current:layout')).sidebarCollapsed,false);
   assert.equal(JSON.parse(storage.get('current:research'))[0].id,'q-imp');
-  if(snapshot.news?.some(n=>n.kind==='flash')){
+  if(snapshot.news?.some(n=>n.kind==='flash'&&Date.now()-Date.parse(n.published_at)<36*3600000)){
    context.location.hash='#/overview';vm.runInContext("feedFilter='wire';renderHomeFeed();feedFilter='all';renderHomeFeed()",context);
    assert(element('#home-feed').innerHTML.includes('feed-wire-card'));
   }
   context.location.hash='#/overview';
-  vm.runInContext("state.data={...state.data,turnover:{id:'cn_turnover',date:'2026-12-02',previous_date:'2026-12-01',time:'10:50',closed:false,total:923600000000,sh_total:411800000000,sz_total:511800000000,previous_same_time:1060800000000,previous_total:1899600000000,delta:-137200000000,delta_pct:-12.93}};renderHomeFeed()",context);
+  vm.runInContext("state.data={...state.data,news:[{id:'syn-h1',title:'合成主新闻一：半导体产业链景气跟踪',kind:'headline',source:'财联社',published_at:new Date().toISOString(),url:'https://www.cls.cn/detail/1'},{id:'syn-h2',title:'合成主新闻二：跨境资金与流动性观察',kind:'headline',source:'第一财经',published_at:new Date().toISOString(),url:'https://www.yicai.com/news/2'},{id:'syn-f1',title:'合成快讯一：主力资金午后回流',kind:'flash',source:'财联社电报',published_at:new Date().toISOString(),url:'https://www.cls.cn/telegraph#1'},...(state.data.news||[])],turnover:{id:'cn_turnover',date:'2026-12-02',previous_date:'2026-12-01',time:'10:50',closed:false,total:923600000000,sh_total:411800000000,sz_total:511800000000,previous_same_time:1060800000000,previous_total:1899600000000,delta:-137200000000,delta_pct:-12.93},market_breadth:{up_count:3335,down_count:1704,flat_count:184,limit_up_count:46,limit_down_count:16,median_change_pct:0.63},southbound:{date:'2026-12-14',net_inflow_yuan:3756000000,net_inflow_yi:37.56,realtime:true},margin:{date:'2026-12-11',total_yuan:2226760000000,delta_yuan:-9417000000},etf_momentum:[{rank:1,id:'sh588200',code:'588200',name:'科创芯片ETF',cross_border:false,price:0.903,change_pct:-1.1,return_20d_pct:10.8,ma20:0.887,above_ma20:true,iopv:0.904,iopv_premium_pct:-0.12,asof:'2026-12-14'},{rank:2,id:'sh515180',code:'515180',name:'红利ETF',cross_border:false,price:1.391,change_pct:1.61,return_20d_pct:0.58,ma20:1.363,above_ma20:true,iopv:1.392,iopv_premium_pct:-0.09},{rank:3,id:'sz159915',code:'159915',name:'创业板ETF',cross_border:false,price:2.343,change_pct:0.21,return_20d_pct:0.39,ma20:2.353,above_ma20:false,iopv:2.344,iopv_premium_pct:-0.05},{rank:4,id:'sh518880',code:'518880',name:'黄金ETF',cross_border:false,price:7.569,change_pct:1.28,return_20d_pct:-3.6,ma20:7.504,above_ma20:true,iopv:7.572,iopv_premium_pct:-0.04},{rank:5,id:'sz159632',code:'159632',name:'纳斯达克ETF',cross_border:true,price:2.299,change_pct:2.04,return_20d_pct:-4.05,ma20:2.34,above_ma20:false,iopv:1.997,iopv_premium_pct:15.11},{rank:6,id:'sz159740',code:'159740',name:'恒生科技ETF',cross_border:true,price:0.446,change_pct:2.06,return_20d_pct:-4.5,ma20:0.437,above_ma20:true,iopv:0.448,iopv_premium_pct:-0.4}]};feedFilter='all';renderHomeFeed()",context);
+  assert(element('#home-feed').innerHTML.includes('feed-wire-card'));
   assert(element('#home-feed').innerHTML.includes('沪深两市成交额'));
   assert(element('#home-feed').innerHTML.includes('较昨日同刻'));
   assert(element('#home-feed').innerHTML.includes('9,236 亿'));
   assert(element('#home-feed').innerHTML.includes('1.90 万亿'));
+  assert(element('#home-feed').innerHTML.includes('全市场中位数'));
+  assert(element('#home-feed').innerHTML.includes('+0.63%'));
+  assert(element('#home-feed').innerHTML.includes('南向净流入'));
+  assert(element('#home-feed').innerHTML.includes('两融余额'));
+  assert(element('#home-feed').innerHTML.includes('核心 ETF 20 日动量排序'));
+  assert(element('#home-feed').innerHTML.includes('站上 MA20'));
+  assert(element('#home-feed').innerHTML.includes('跌破 MA20'));
+  assert(element('#home-feed').innerHTML.includes('溢价 +15.11%'));
   const clear={dataset:{readingClear:'all'}};
   for(const handler of listeners.click||[])handler({button:0,target:{closest:s=>s==='[data-reading-clear]'?clear:null}});
   const reset=JSON.parse(storage.get('current:readingProfile'));assert.equal(reset.reads.length,0);assert.equal(Object.keys(reset.feedback).length,0);assert.equal(reset.learning,false);

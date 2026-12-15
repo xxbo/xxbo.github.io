@@ -42,6 +42,13 @@ function mergeRuntimeMarkets(nextData,prevData){
  if(prevData?.turnover?.quote_at&&(!nextData?.turnover?.quote_at||Date.parse(prevData.turnover.quote_at)>=Date.parse(nextData.turnover.quote_at))){
   result={...result,turnover:prevData.turnover};
  }
+ if(prevData?.southbound?.live_southbound&&(!nextData?.southbound?.date||prevData.southbound.date>=nextData.southbound.date)){
+  result={...result,southbound:prevData.southbound};
+ }
+ if(Array.isArray(prevData?.etf_momentum)&&prevData.etf_momentum.some(x=>x?.live_etf)&&Array.isArray(nextData?.etf_momentum)){
+  const prevStamp=prevData.etf_momentum[0]?.quote_time||'',nextStamp=nextData.etf_momentum[0]?.quote_time||'';
+  if(prevStamp>=nextStamp)result={...result,etf_momentum:prevData.etf_momentum};
+ }
  if(prevData?.news?.some(n=>n?.live_wire)&&Array.isArray(nextData?.news)){
   const seenIds=new Set(nextData.news.map(n=>n.id)),seenTitles=new Set(nextData.news.map(n=>typeof HomeFeed!=='undefined'?HomeFeed.title(n.title):n.title));
   const kept=prevData.news.filter(n=>n?.live_wire&&!seenIds.has(n.id)&&!seenTitles.has(typeof HomeFeed!=='undefined'?HomeFeed.title(n.title):n.title));
@@ -83,9 +90,9 @@ async function load(forceFull=false){
   applyLayout();render();
   if(data.core_only){state.hydrationTask=hydrateFullSnapshot(stamp);}
   else if(!state.visitRecorded){persist('briefVisit',deskSnapshot());state.visitRecorded=true;}
-  await Promise.allSettled([refreshAQuotes(),refreshTurnover(),refreshMinuteCharts(),refreshCustomWatch(),refreshLiveWire(true,forceFull)]);
+  await Promise.allSettled([refreshAQuotes(),refreshTurnover(),refreshMarketPulse(),refreshMinuteCharts(),refreshCustomWatch(),refreshLiveWire(true,forceFull)]);
   return true;
- }catch(e){$('#data-notice').textContent='暂时无法读取快照，请稍后刷新。'+e.message;if(state.view!=='overview')renderNews();if(state.loaded)await Promise.allSettled([refreshAQuotes(),refreshTurnover(),refreshCustomWatch(),refreshLiveWire(true,true)]);return false;}
+ }catch(e){$('#data-notice').textContent='暂时无法读取快照，请稍后刷新。'+e.message;if(state.view!=='overview')renderNews();if(state.loaded)await Promise.allSettled([refreshAQuotes(),refreshTurnover(),refreshMarketPulse(),refreshCustomWatch(),refreshLiveWire(true,true)]);return false;}
  finally{button.disabled=false;}
 }
 function setView(view){state.view=view;state.limit=12;document.body.classList.toggle('home-reading',view==='overview');document.body.classList.toggle('feed-home',view==='overview');document.querySelectorAll('.daily-only').forEach(e=>e.hidden=view!=='overview');const labels={overview:'今日动态',news:'新闻雷达',watch:'我的自选',saved:'收藏夹'};document.querySelectorAll('.nav').forEach(b=>{b.classList.toggle('active',b.dataset.view===view);b.setAttribute('aria-current',b.dataset.view===view?'page':'false');});$('#view-label').textContent=labels[view];$('#page-title').textContent=labels[view];$('#market-section').hidden=view==='news'||view==='saved';$('#headlines-section').hidden=view!=='overview';document.querySelector('.news-tiers').hidden=view==='saved';document.body.classList.toggle('watch-mode',view==='watch');syncNavigation(view);syncSavedCount();if(view==='overview'){renderHomeOverview();}else{renderMarkets();renderWatch();renderNews();renderCalendar();}window.scrollTo({top:0,behavior:'smooth'});}
@@ -132,7 +139,7 @@ function renderLiveQuoteStatus(){
  el.textContent=report?`A股直连 ${report.freshCount}/3 · 检查 ${fmt(report.at)}${report.rows.length?'':' · 沿用快照'} · ${newsNote}`:`行情快照 ${fmt(state.data.generated_at)}`;
  if(report?.rows.length||state.liveNewsAt)$('#updated-at').textContent=(report?.rows.length?'A股直连 '+fmt(report.at)+' · ':'')+newsNote+' · 北京时间';
 }
-let liveQuoteTask,turnoverTask,customQuoteTask,liveWireTask;
+let liveQuoteTask,turnoverTask,marketPulseTask,customQuoteTask,liveWireTask;
 async function refreshTurnover(){
  if(typeof LiveQuotes==='undefined'||typeof LiveQuotes.refreshTurnover!=='function'||typeof document.createElement!=='function')return null;
  if(turnoverTask)return turnoverTask;
@@ -146,6 +153,23 @@ async function refreshTurnover(){
   }catch{return null;}
   finally{turnoverTask=null;}
  })();return turnoverTask;
+}
+async function refreshMarketPulse(){
+ if(typeof LiveQuotes==='undefined'||typeof document.createElement!=='function')return null;
+ if(marketPulseTask)return marketPulseTask;
+ marketPulseTask=(async()=>{
+  try{
+   const [sb,etfs]=await Promise.all([
+    typeof LiveQuotes.refreshSouthbound==='function'?LiveQuotes.refreshSouthbound(state.data?.southbound):null,
+    typeof LiveQuotes.refreshEtfMomentum==='function'?LiveQuotes.refreshEtfMomentum(state.data?.etf_momentum):null
+   ]);
+   if(!sb&&!etfs)return null;
+   state.data={...state.data,...(sb?{southbound:sb}:{}),...(etfs?{etf_momentum:etfs}:{})};
+   if(typeof patchMarketPulse==='function')patchMarketPulse();
+   return {sb,etfs};
+  }catch{return null;}
+  finally{marketPulseTask=null;}
+ })();return marketPulseTask;
 }
 async function refreshAQuotes(){
  if(typeof LiveQuotes==='undefined'||typeof document.createElement!=='function')return null;
@@ -217,7 +241,7 @@ async function refreshLiveWire(immediate=false,forceMerge=false){
   finally{liveWireTask=null;}
  })();return liveWireTask;
 }
-setInterval(()=>{if(state.loaded&&!document.hidden&&!$('#refresh').disabled){if(LiveQuotes.active()){refreshAQuotes();refreshTurnover();}if(state.customWatch?.length)refreshCustomWatch();}},60000);
+setInterval(()=>{if(state.loaded&&!document.hidden&&!$('#refresh').disabled){if(LiveQuotes.active()){refreshAQuotes();refreshTurnover();refreshMarketPulse();}if(state.customWatch?.length)refreshCustomWatch();}},60000);
 setInterval(()=>{if(state.loaded&&!document.hidden&&!$('#refresh').disabled)refreshLiveWire(false);},120000);
 
 function clock(){const now=new Date();$('#date').textContent=now.toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'long',day:'numeric',weekday:'long'});$('#clock').textContent=now.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false})+' CST';}clock();setInterval(clock,60000);load();

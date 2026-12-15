@@ -57,7 +57,7 @@ test('resolves AI endpoints (/llms.txt, /openapi.json, /api/v1/*) cleanly', () =
   assert.equal(resolvePublicRoute('/openapi.json')?.kind, 'ai-api');
   assert.equal(resolvePublicRoute('/api/v1')?.target, 'index');
   assert.equal(resolvePublicRoute('/api/v1/')?.target, 'index');
-  for (const name of ['index', 'brief', 'turnover', 'markets', 'news', 'events', 'calendar']) {
+  for (const name of ['index', 'brief', 'pulse', 'turnover', 'markets', 'news', 'events', 'calendar']) {
     assert.deepEqual(resolvePublicRoute(`/api/v1/${name}`), {
       kind: 'ai-api',
       target: name,

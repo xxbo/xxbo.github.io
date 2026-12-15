@@ -48,5 +48,19 @@ assert(!allStream.slice(-5).every(i=>i.type==='leisure'),'leisure overflow does 
 assert.equal(F.select(waterfall,'leisure').length,45,'all 45 leisure items remain accessible under leisure tab');
 assert.equal(F.stories({news:[article('en-news','Federal Reserve Rate Decision','2026-10-26T03:00:00Z')]},now).length,0,'non-Chinese headlines are excluded');
 assert.equal(F.wires({news:[article('en-wire','Breaking US Market Update','2026-10-26T03:00:00Z',{kind:'flash'})]},now).length,0,'non-Chinese wires are excluded');
-console.log('Waterfall enhancements passed: flash wire micro-bundles, multi-source resonance, custom movers and clean all-stream tail.');
+const etfPool=[
+ {id:'sz159740',code:'159740',name:'恒生科技ETF',return_20d_pct:-4.5,above_ma20:true},
+ {id:'sh588200',code:'588200',name:'科创芯片ETF',return_20d_pct:10.8,above_ma20:true},
+ {id:'sz159915',code:'159915',name:'创业板ETF',return_20d_pct:0.39,above_ma20:false},
+ {id:'sh518880',code:'518880',name:'黄金ETF',return_20d_pct:-3.6,above_ma20:true},
+ {id:'sh515180',code:'515180',name:'红利ETF',return_20d_pct:0.58,above_ma20:true},
+ {id:'sz159632',code:'159632',name:'纳斯达克ETF',return_20d_pct:-4.05,above_ma20:false},
+];
+const withEtf=F.compose({news:many,etf_momentum:etfPool,markets:[]},{now});
+const etfItem=withEtf.find(i=>i.type==='etf_momentum');
+assert(etfItem,'6-item core ETF pool emits etf_momentum card');
+assert.deepEqual(etfItem.rows.map(r=>r.code),['588200','515180','159915','518880','159632','159740'],'ETF card strictly sorts by 20d return descending');
+assert(F.select(withEtf,'market').some(i=>i.type==='etf_momentum'),'market filter includes core ETF momentum card');
+console.log('Waterfall enhancements passed: flash wire micro-bundles, multi-source resonance, custom movers, ETF momentum and clean all-stream tail.');
+
 

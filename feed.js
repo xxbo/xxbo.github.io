@@ -79,10 +79,13 @@ const HomeFeed=(()=>{
   const seenMover=new Set();
   const movers=watchedPool.filter(m=>{if(!m||seenMover.has(m.id)||m.asset_class==='rates'||!Number.isFinite(m.change_pct)||Math.abs(m.change_pct)<2.2)return false;seenMover.add(m.id);return true;}).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct)).slice(0,4);
   const items=[{key:'market:overview',type:'market',region:'selected'}];
+  const etfRows=Array.isArray(data.etf_momentum)&&data.etf_momentum.length===6?[...data.etf_momentum].sort((a,b)=>(b.return_20d_pct??-999)-(a.return_20d_pct??-999)):[];
+  const etfCard=etfRows.length?{key:'market:etf-momentum',type:'etf_momentum',rows:etfRows}:null;
   const inserts=[...cal.released.map(row=>({key:'calendar:'+row.id,type:'calendar',row})),...cal.future.map(row=>({key:'calendar:'+row.id,type:'calendar',row}))];
   const wireQueue=[...wireBundles];
   news.slice(0,96).forEach((item,i)=>{
    items.push(item);
+   if(i===0&&etfCard)items.push(etfCard);
    if(i===1&&wireQueue.length)items.push(wireQueue.shift());
    else if(i>1&&(i-1)%5===0&&wireQueue.length)items.push(wireQueue.shift());
    if(i===2&&movers.length)items.push({key:'market:movers',type:'mover',rows:movers});
@@ -94,6 +97,7 @@ const HomeFeed=(()=>{
    if(i===10&&inserts[2])items.push(inserts[2]);
    if(i===13&&technical[1])items.push({key:'technical:'+technical[1].id,type:'technical',market:technical[1]});
   });
+  if(etfCard&&!items.some(x=>x.key===etfCard.key))items.push(etfCard);
   for(const item of [...inserts,...technical.map(m=>({key:'technical:'+m.id,type:'technical',market:m}))])if(!items.some(x=>x.key===item.key))items.push(item);
   if(!news.length&&wireQueue.length)items.push(...wireQueue.splice(0,3));
   for(const w of wireQueue)items.push({...w,wireOverflow:news.length>0});
@@ -103,7 +107,7 @@ const HomeFeed=(()=>{
  }
  function select(items,filter,category='all'){
   if(filter==='all')return items.filter(i=>!i.leisureOverflow&&!i.wireOverflow);
-  const selected=items.filter(i=>filter==='market'?['market','technical','mover'].includes(i.type):i.type===filter);
+  const selected=items.filter(i=>filter==='market'?['market','etf_momentum','technical','mover'].includes(i.type):i.type===filter);
   return filter==='leisure'&&category!=='all'?selected.filter(i=>category==='other'?!['电竞','游戏','影视','音乐','动漫'].includes(i.article?.category):i.article?.category===category):selected;
  }
  return {stories,wires,calendar,compose,select,title,url,chinese};

@@ -97,9 +97,12 @@ const LiveQuotes=(()=>{
   if(!quote_at&&isUS&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(rawTime)){
    const guess=rawTime.replace(' ','T')+'-05:00';if(Number.isFinite(Date.parse(guess)))quote_at=new Date(Date.parse(guess)).toISOString();
   }
+  const iopvRaw=f.length>78?number(f[78]):null,iopv=iopvRaw!==null&&iopvRaw>0?iopvRaw:null;
+  const premRaw=f.length>77?number(f[77]):null;
+  const iopv_premium_pct=iopv!==null?Number(((price/iopv-1)*100).toFixed(2)):premRaw!==null?Number(premRaw.toFixed(2)):null;
   return {
    id:code,symbol:f[2]||code.slice(2),name:String(f[1]).trim(),region,unit,precision:price<10?3:2,
-   price,change,change_pct,quote_time:rawTime,quote_at,quote_timezone:isUS?'America/New_York':'Asia/Shanghai',
+   price,change,change_pct,iopv,iopv_premium_pct,quote_time:rawTime,quote_at,quote_timezone:isUS?'America/New_York':'Asia/Shanghai',
    source:'腾讯财经直连',source_url:'https://gu.qq.com/'+code,custom:true,status:'ok',quote_status:'ok'
   };
  }
@@ -299,6 +302,93 @@ const LiveQuotes=(()=>{
   }
   return null;
  }
- return {codes,providers,parse,valid,fresh,target,refresh,apply,active,normalizeSymbol,parseCustom,fetchCustom,parseWire,parseWscnHeadlines,parseSinaHeadlines,fetchWire,fetchLiveNews,formatAmount,parseTurnover,refreshTurnover};
+ const coreEtfMeta=[
+  {id:'sh588200',code:'588200',name:'科创芯片ETF',cross_border:false},
+  {id:'sz159915',code:'159915',name:'创业板ETF',cross_border:false},
+  {id:'sz159740',code:'159740',name:'恒生科技ETF',cross_border:true,underlying:'恒生科技'},
+  {id:'sh518880',code:'518880',name:'黄金ETF',cross_border:false},
+  {id:'sh515180',code:'515180',name:'红利ETF',cross_border:false},
+  {id:'sz159632',code:'159632',name:'纳斯达克ETF',cross_border:true,underlying:'纳斯达克'}
+ ];
+ function applyLiveEtfQuotes(previousList,quoteMap,now=Date.now()){
+  if(!Array.isArray(previousList)||previousList.length!==coreEtfMeta.length)return null;
+  const prevById=new Map(previousList.map(r=>[r.id,r]));
+  const updated=[];
+  for(const meta of coreEtfMeta){
+   const old=prevById.get(meta.id);
+   if(!old||!Array.isArray(old.recent_closes)||old.recent_closes.length<20)return null;
+   const raw=quoteMap?.[meta.id];
+   if(!raw)return null;
+   let parsed;try{parsed=parseCustom(meta.id,raw);}catch{return null;}
+   const qDate=/^\d{8}/.test(parsed.quote_time||'')?`${parsed.quote_time.slice(0,4)}-${parsed.quote_time.slice(4,6)}-${parsed.quote_time.slice(6,8)}`:old.asof;
+   const series=old.recent_closes.map(x=>({...x}));
+   if(qDate&&series.at(-1)?.date===qDate)series[series.length-1]={date:qDate,close:parsed.price};
+   else if(qDate&&series.at(-1)&&qDate>series.at(-1).date)series.push({date:qDate,close:parsed.price});
+   if(series.length<21)return null;
+   const closes=series.map(x=>x.close);
+   const ma20=closes.slice(-20).reduce((s,v)=>s+v,0)/20;
+   const base20=closes.at(-21);
+   if(!base20||base20<=0||!ma20||ma20<=0)return null;
+   const ret20=(parsed.price/base20-1)*100,bias20=(parsed.price/ma20-1)*100;
+   const iopv=parsed.iopv??old.iopv??null;
+   const iopvPrem=iopv?Number(((parsed.price/iopv-1)*100).toFixed(2)):(parsed.iopv_premium_pct??old.iopv_premium_pct??null);
+   updated.push({
+    ...old,...meta,
+    price:Number(parsed.price.toFixed(4)),
+    change:Number((parsed.change??0).toFixed(4)),
+    change_pct:Number((parsed.change_pct??0).toFixed(2)),
+    return_20d_pct:Number(ret20.toFixed(2)),
+    ma20:Number(ma20.toFixed(4)),
+    above_ma20:parsed.price>=ma20,
+    ma20_bias_pct:Number(bias20.toFixed(2)),
+    iopv,iopv_premium_pct:iopvPrem,
+    asof:qDate||old.asof,
+    quote_time:parsed.quote_time||old.quote_time,
+    recent_closes:series.slice(-22),
+    source:'腾讯财经直连',
+    fetched_at:new Date(now).toISOString(),
+    status:'ok',live_etf:true
+   });
+  }
+  updated.sort((a,b)=>b.return_20d_pct-a.return_20d_pct||a.code.localeCompare(b.code));
+  updated.forEach((r,i)=>{r.rank=i+1;});
+  return updated;
+ }
+ async function refreshEtfMomentum(previousList,now=Date.now(),transport=browserTransport){
+  if(!Array.isArray(previousList)||previousList.length!==coreEtfMeta.length)return null;
+  try{
+   const rawMap=await transport(0,coreEtfMeta.map(m=>m.id));
+   return applyLiveEtfQuotes(previousList,rawMap,now);
+  }catch{return null;}
+ }
+ function parseSouthboundPayload(payload,now=Date.now()){
+  const d=payload?.data,sh=d?.sh2hk,sz=d?.sz2hk;
+  const shWan=number(sh?.netBuyAmt),szWan=number(sz?.netBuyAmt);
+  if(shWan===null||szWan===null)throw Error('港股通净买额无效');
+  const turnWan=(number(sh?.buySellAmt)||0)+(number(sz?.buySellAmt)||0);
+  if(turnWan<=0&&shWan+szWan===0)throw Error('港股通尚未开盘');
+  const totalYuan=(shWan+szWan)*1e4;
+  const dateStr=String(sh?.date2||sz?.date2||'').slice(0,10)||new Date(now+8*3600000).toISOString().slice(0,10);
+  return {
+   id:'hk_southbound',date:dateStr,
+   net_inflow_yuan:Math.round(totalYuan),net_inflow_yi:Number((totalYuan/1e8).toFixed(2)),
+   sh_net_inflow_yuan:Math.round(shWan*1e4),sz_net_inflow_yuan:Math.round(szWan*1e4),
+   turnover_yuan:Math.round(turnWan*1e4),realtime:true,
+   source:'东方财富沪深港通直连',fetched_at:new Date(now).toISOString(),status:'ok',live_southbound:true
+  };
+ }
+ async function refreshSouthbound(previous,now=Date.now()){
+  if(typeof document==='undefined'||typeof document.createElement!=='function')return null;
+  const cb='__gcKamt'+Date.now()+'_'+(++serial);let payload;
+  window[cb]=d=>{payload=d;};
+  const url=`https://push2.eastmoney.com/api/qt/kamt/get?cb=${cb}&fields1=f1,f2,f3,f4&fields2=f51,f52,f53,f54,f56,f62,f63,f65,f66&_=${now}`;
+  try{
+   const res=await loadScript(url,()=>{if(!payload)throw Error('未返回港股通数据');return payload;},[cb],'utf-8');
+   const row=parseSouthboundPayload(res,now);
+   if(previous?.date&&row.date<previous.date)return null;
+   return row;
+  }catch{return null;}
+ }
+ return {codes,providers,parse,valid,fresh,target,refresh,apply,active,normalizeSymbol,parseCustom,fetchCustom,parseWire,parseWscnHeadlines,parseSinaHeadlines,fetchWire,fetchLiveNews,formatAmount,parseTurnover,refreshTurnover,coreEtfMeta,applyLiveEtfQuotes,refreshEtfMomentum,parseSouthboundPayload,refreshSouthbound};
 })();
 if(typeof module!=='undefined')module.exports=LiveQuotes;

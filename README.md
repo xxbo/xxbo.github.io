@@ -247,12 +247,13 @@ RSS 与 Atom（含 XHTML 正文）共用采集器，保留原始发布日期、�
 
 为方便对话式大模型（网页抓取）、智能体平台（GPT Actions / Dify / Coze / FastGPT / MCP）与自动化脚本直接查询最新盘面、两市资金量与纯中文财经资讯，站点在静态发布（GitHub Pages）与 Node 服务（`server.ts`）双模式下提供统一、免鉴权、支持 `Access-Control-Allow-Origin: *` 的只读接口（站内说明页：`#/api`）：
 
-- `GET /llms.txt` 与 `GET /llms-full.txt`：遵循 `llms.txt` 规范的纯中文结构化 Markdown 全景简报与深度报告，单次读取即可获取沪深两市成交额与昨日对比、25 项全球行情与技术结构、多源共振事件、最新要闻快讯及宏观日历。
-- `GET /api/v1/brief.json`：面向大模型上下文窗口精简的全量综合 JSON 快照（剔除数百条原始日线数组与休闲长文全文，预计算 MA5/20/60、偏离度、RSI14、MACD 与量比）。
-- `GET /api/v1/turnover.json`：大盘资金量与量能接口（沪深两市实时/收盘成交额、沪深拆分、较昨日同刻/全天放缩量差额与百分比、核心标的 20 日量比）。
+- `GET /llms.txt` 与 `GET /llms-full.txt`：遵循 `llms.txt` 规范的纯中文结构化 Markdown 全景简报与深度报告，内置任意自选股/ETF 实时 JSON 查询说明，并一次呈现沪深两市成交额与昨日对比、全市场涨跌家数/涨跌停/涨跌幅中位数、南向资金当日净流入、两融余额变化、6 只核心 ETF 20 日动量排序与跨境 IOPV 折溢价率、25 项全球行情、多源共振事件及宏观日历。
+- `GET /api/v1/brief.json`：面向大模型上下文窗口精简的全量综合 JSON 快照（含 `market_breadth`、`southbound_capital`、`margin_trading`、`core_etf_momentum`、`custom_stock_query` 及全球行情与中文资讯）。
+- `GET /api/v1/pulse.json`：A 股盘面温度、资金流向与核心 ETF 20 日动量（`588200` / `159915` / `159740` / `518880` / `515180` / `159632` 按 20 日涨跌幅降序排列 + 是否站上 MA20 + 跨境 ETF 实时 IOPV 折溢价率）专项接口。
+- `GET /api/v1/turnover.json`：大盘资金量、盘面广度、南向/两融资金与核心指数 20 日量比接口。
 - `GET /api/v1/markets.json`：25 项全球核心市场报价、日内分时高低点摘要、已完成日线技术指标、近 5 日 K 线及美债 10Y-2Y 期限利差（Node 服务模式支持 `?region=&asset_class=&ids=`）。
 - `GET /api/v1/news.json`：按发布时间倒序去重的纯中文财经、科技、全球与政策要闻及 7×24 快讯（默认剔除休闲副刊；Node 服务模式支持 `?category=&kind=headline|flash&source=&q=&limit=`）。
 - `GET /api/v1/events.json` 与 `GET /api/v1/calendar.json`：多源共振事件追踪时间线与中美宏观经济日历（含实际公布值与预期差）。
-- `GET /openapi.json`：OpenAPI `3.1.0` 标准规范文件，可一键导入各大智能体平台生成工具集。
+- `GET /openapi.json`：OpenAPI `3.1.0` 标准规范文件（同时包含静态快照接口与 `queryCustomStockOrEtf` 免服务器任意自选股/ETF 实时盘口 + 日线直连查询工具），可一键导入各大智能体平台生成工具集。
 
 
