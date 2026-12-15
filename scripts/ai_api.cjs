@@ -205,10 +205,13 @@ function formatMarketBreadth(b) {
   const limitUp = Number.isFinite(b.limit_up_count) ? b.limit_up_count : null;
   const limitDown = Number.isFinite(b.limit_down_count) ? b.limit_down_count : null;
   const med = round(b.median_change_pct, 2);
-  const medText = med !== null ? `${med > 0 ? '+' : ''}${med.toFixed(2)}%` : '—';
+  const preOpen = Boolean(b.pre_open);
+  const medText = med !== null ? `${med > 0 ? '+' : ''}${med.toFixed(2)}%` : preOpen ? '盘前待撮合（09:25 开盘更新）' : '—';
+  const dateNote = b.date ? `（${b.date}${preOpen ? ' · 盘前沿用前日收盘' : ''}）` : '';
   return {
     available: true,
     date: b.date || null,
+    pre_open: preOpen,
     up_count: b.up_count,
     down_count: b.down_count,
     flat_count: flat,
@@ -223,7 +226,7 @@ function formatMarketBreadth(b) {
     average_change_pct: round(b.average_change_pct, 2),
     source: b.source || null,
     fetched_at: b.fetched_at || null,
-    summary_text: `全市场上涨 ${b.up_count} 家 / 下跌 ${b.down_count} 家（平盘 ${flat} 家），涨停 ${limitUp ?? '—'} 家 / 跌停 ${limitDown ?? '—'} 家，全市场涨跌幅中位数 ${medText}。`,
+    summary_text: `全市场${dateNote}上涨 ${b.up_count} 家 / 下跌 ${b.down_count} 家（平盘 ${flat} 家），涨停 ${limitUp ?? '—'} 家 / 跌停 ${limitDown ?? '—'} 家，全市场涨跌幅中位数 ${medText}。`,
   };
 }
 

@@ -120,6 +120,8 @@ def fetch_sina_exact_median(request, suspended_count=0):
     rows = json.loads(request(page_url).decode('utf-8', errors='replace'))
     if not isinstance(rows, list) or len(rows) <= offset:
         raise ValueError('新浪中位页返回条目不足')
+    if 'trade' in rows[offset] and (_num(rows[offset].get('trade')) or 0) <= 0 and (_num(rows[0].get('trade')) or 0) <= 0:
+        raise ValueError('新浪盘前集合竞价尚未撮合')
     pct = _num(rows[offset].get('changepercent'))
     if pct is None or abs(pct) > 35:
         raise ValueError('新浪中位数数值无效')
@@ -130,10 +132,26 @@ def fetch_sina_exact_median(request, suspended_count=0):
     return round(pct, 2)
 
 
-def collect_cls_breadth(request, now):
+def _strip_pulse_meta(row):
+    return {k: v for k, v in (row or {}).items() if k not in ('feed_id', 'adapter', 'data_state', 'status')}
+
+
+def collect_cls_breadth(request, now, previous_breadth=None):
     raw = request('https://x-quote.cls.cn/quote/index/home?app=CailianpressWeb&os=web&sv=8.4.6').decode('utf-8', errors='replace')
     obj = json.loads(raw)
     dis = (obj.get('data') or {}).get('up_down_dis') or {}
+    if dis.get('status') is False:
+        if (
+            isinstance(previous_breadth, dict)
+            and isinstance(previous_breadth.get('up_count'), int)
+            and (previous_breadth.get('total_active') or 0) >= 3000
+            and _num(previous_breadth.get('median_change_pct')) is not None
+        ):
+            carried = _strip_pulse_meta(previous_breadth)
+            carried['pre_open'] = True
+            carried['fetched_at'] = now
+            return [carried]
+        raise ValueError('盘前集合竞价重置窗口（09:00-09:25），切换备用源')
     up_count = _int_non_neg(dis.get('rise_num'))
     down_count = _int_non_neg(dis.get('fall_num'))
     flat_count = _int_non_neg(dis.get('flat_num'))
@@ -164,6 +182,7 @@ def collect_cls_breadth(request, now):
     return [{
         'id': 'cn_breadth',
         'date': today_sh,
+        'pre_open': False,
         'up_count': up_count,
         'down_count': down_count,
         'flat_count': flat_count,
@@ -175,6 +194,106 @@ def collect_cls_breadth(request, now):
         'median_method': median_method,
         'average_change_pct': avg_pct,
         'source': source_label,
+        'fetched_at': now,
+    }]
+
+
+def _parse_tencent_board_rank(text, key):
+    marker = f'v_{key}="'
+    idx = text.find(marker)
+    if idx < 0:
+        raise ValueError(f'腾讯盘面广度缺少 {key}')
+    end = text.find('"', idx + len(marker))
+    parts = text[idx + len(marker):end].split('~')
+    if len(parts) < 9:
+        raise ValueError(f'腾讯盘面广度 {key} 字段不足')
+    up = _int_non_neg(parts[2])
+    flat = _int_non_neg(parts[3])
+    down = _int_non_neg(parts[4])
+    tot = _int_non_neg(parts[5])
+    avg = _num(parts[8])
+    if None in (up, flat, down, tot):
+        raise ValueError(f'腾讯盘面广度 {key} 数值缺失')
+    return up, flat, down, tot, avg or 0.0
+
+
+def collect_backup_breadth(request, now, previous_breadth=None):
+    """Backup A-share breadth via Tencent exchange rank counters + Eastmoney limit pools + Sina/Tencent median."""
+    qt_text = request('https://qt.gtimg.cn/q=bkqtRank_A_sh,bkqtRank_A_sz').decode('gbk', errors='replace')
+    sh_up, sh_flat, sh_down, sh_tot, sh_avg = _parse_tencent_board_rank(qt_text, 'bkqtRank_A_sh')
+    sz_up, sz_flat, sz_down, sz_tot, sz_avg = _parse_tencent_board_rank(qt_text, 'bkqtRank_A_sz')
+    up_count = sh_up + sz_up
+    flat_count = sh_flat + sz_flat
+    down_count = sh_down + sz_down
+    total_active = up_count + flat_count + down_count
+    if total_active < 3000:
+        raise ValueError(f'腾讯沪深活跃家数过少: {total_active}')
+    avg_pct = round((sh_tot * sh_avg + sz_tot * sz_avg) / max(1, sh_tot + sz_tot), 2)
+
+    today_sh = dt.datetime.fromisoformat(str(now).replace('Z', '+00:00')).astimezone(SH_TZ).strftime('%Y-%m-%d')
+    latest_date = today_sh
+    try:
+        k_raw = request('https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000001,day,,,2,').decode('utf-8', errors='replace')
+        bars = (((json.loads(k_raw).get('data') or {}).get('sh000001') or {}).get('day')) or []
+        if bars and len(str(bars[-1][0])) == 10:
+            latest_date = str(bars[-1][0])
+    except Exception:
+        pass
+
+    ymd = latest_date.replace('-', '')
+    zt_raw = request(f'https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=1&sort=fbt%3Aasc&date={ymd}').decode('utf-8', errors='replace')
+    dt_raw = request(f'https://push2ex.eastmoney.com/getTopicDTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=1&sort=fba%3Aasc&date={ymd}').decode('utf-8', errors='replace')
+    zt_obj = json.loads(zt_raw)
+    dt_obj = json.loads(dt_raw)
+    limit_up = _int_non_neg((zt_obj.get('data') or {}).get('tc')) or 0
+    limit_down = _int_non_neg((dt_obj.get('data') or {}).get('tc')) or 0
+
+    median_pct = None
+    median_method = 'exact_middle'
+    pre_open = latest_date != today_sh
+    try:
+        median_pct = fetch_sina_exact_median(request, 0)
+        pre_open = False
+    except Exception:
+        try:
+            top_raw = request('https://proxy.finance.qq.com/cgi/cgi-bin/rank/hs/getBoardRankList?_appver=11.17.0&board_code=aStock&sort_type=priceRatio&direct=down&offset=10&count=5').decode('utf-8', errors='replace')
+            top_rows = ((json.loads(top_raw).get('data') or {}).get('rank_list')) or []
+            if any(abs(_num(x.get('zdf')) or 0.0) > 0.001 for x in top_rows):
+                mid_off = total_active // 2
+                mid_raw = request(f'https://proxy.finance.qq.com/cgi/cgi-bin/rank/hs/getBoardRankList?_appver=11.17.0&board_code=aStock&sort_type=priceRatio&direct=down&offset={mid_off}&count=2').decode('utf-8', errors='replace')
+                mid_rows = ((json.loads(mid_raw).get('data') or {}).get('rank_list')) or []
+                if mid_rows:
+                    v0 = _num(mid_rows[0].get('zdf'))
+                    if v0 is not None and abs(v0) <= 35:
+                        median_pct = round(v0, 2)
+                        pre_open = False
+        except Exception:
+            pass
+    if median_pct is None:
+        if isinstance(previous_breadth, dict) and _num(previous_breadth.get('median_change_pct')) is not None:
+            median_pct = round(float(previous_breadth['median_change_pct']), 2)
+            median_method = previous_breadth.get('median_method') or 'prior_session'
+            pre_open = True
+        else:
+            median_pct = None
+            median_method = 'pre_open_pending'
+            pre_open = True
+
+    return [{
+        'id': 'cn_breadth',
+        'date': latest_date,
+        'pre_open': pre_open,
+        'up_count': up_count,
+        'down_count': down_count,
+        'flat_count': flat_count,
+        'suspended_count': 0,
+        'total_active': total_active,
+        'limit_up_count': limit_up,
+        'limit_down_count': limit_down,
+        'median_change_pct': median_pct,
+        'median_method': median_method,
+        'average_change_pct': avg_pct,
+        'source': '腾讯财经 + 东方财富涨跌停池',
         'fetched_at': now,
     }]
 
@@ -192,14 +311,18 @@ def validate_breadth(rows, now, previous=None):
     if r['limit_up_count'] > r['up_count'] + 20 or r['limit_down_count'] > r['down_count'] + 20:
         raise DataInvalid('涨跌停家数与涨跌家数矛盾')
     med = _num(r.get('median_change_pct'))
-    if med is None or abs(med) > 30:
+    if med is None:
+        if r.get('median_method') != 'pre_open_pending':
+            raise DataInvalid('涨跌幅中位数缺失')
+    elif abs(med) > 30:
         raise DataInvalid('涨跌幅中位数超出合理范围')
     return [r], []
 
 
-def breadth_candidates(request, now):
+def breadth_candidates(request, now, previous_breadth=None):
     return [
-        ('财联社盘面广度与新浪中位数', lambda: collect_cls_breadth(request, now)),
+        ('财联社盘面广度与新浪中位数', lambda: collect_cls_breadth(request, now, previous_breadth)),
+        ('腾讯/东财沪深盘面广度备用', lambda: collect_backup_breadth(request, now, previous_breadth)),
     ]
 
 

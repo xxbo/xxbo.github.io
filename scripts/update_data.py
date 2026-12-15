@@ -350,7 +350,7 @@ def pulse_jobs(request_fn, now, previous):
     old_e = previous.get('etf_momentum') or []
     return {
         'pulse:breadth': (
-            breadth_candidates(request_fn, now),
+            breadth_candidates(request_fn, now, old_b),
             [old_b] if isinstance(old_b.get('up_count'), int) and (old_b.get('total_active') or 0) >= 3000 else [],
             lambda rows, o=old_b: validate_breadth(rows, now, o),
             lambda rows: [(r.get('date'), r.get('up_count'), r.get('down_count'), r.get('median_change_pct')) for r in rows],

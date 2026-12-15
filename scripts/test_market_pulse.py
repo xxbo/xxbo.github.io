@@ -76,6 +76,43 @@ class MarketPulseTest(unittest.TestCase):
         self.assertGreater(fb_rows[0]['median_change_pct'], 0.0)
         self.assertLess(fb_rows[0]['median_change_pct'], 2.0)
 
+        # 09:00-09:25 pre-open reset carries over prior session cleanly without error
+        pre_open_cls = json.dumps({'code': 200, 'data': {'up_down_dis': {'status': False}}}).encode('utf-8')
+        carried, _ = mp.validate_breadth(mp.collect_cls_breadth(lambda _u: pre_open_cls, NOW, rows[0]), NOW)
+        self.assertTrue(carried[0]['pre_open'])
+        self.assertEqual(carried[0]['up_count'], 3200)
+        self.assertEqual(carried[0]['median_change_pct'], 0.54)
+
+        # Cold-start backup breadth via Tencent board counters + Eastmoney limit pools
+        def backup_req(url):
+            if 'qt.gtimg.cn' in url:
+                return (
+                    'v_bkqtRank_A_sh="Rank_A_sh~Rank_A_sh~1541~64~713~2318~100~-0.61~-0.602~1~1~sh1~sh2";\n'
+                    'v_bkqtRank_A_sz="Rank_A_sz~Rank_A_sz~1909~95~901~2905~53~0.20~0.386~1~1~sz1~sz2";'
+                ).encode('gbk')
+            if 'fqkline' in url:
+                return json.dumps({'data': {'sh000001': {'day': [['2026-12-14', '3600', '3632', '3640', '3595', '100']]}}}).encode('utf-8')
+            if 'getTopicZTPool' in url:
+                return json.dumps({'rc': 0, 'data': {'tc': 50}}).encode('utf-8')
+            if 'getTopicDTPool' in url:
+                return json.dumps({'rc': 0, 'data': {'tc': 6}}).encode('utf-8')
+            if 'getHQNodeStockCount' in url:
+                return b'"5581"'
+            if 'getHQNodeData' in url:
+                return json.dumps([{'code': '600000', 'trade': '0.000', 'changepercent': '0.000'}] * 80).encode('utf-8')
+            if 'getBoardRankList' in url:
+                return json.dumps({'code': 0, 'data': {'rank_list': [{'code': 'sz300001', 'zdf': '0.00'}]}}).encode('utf-8')
+            raise RuntimeError('unexpected ' + url)
+
+        bk_rows, _ = mp.validate_breadth(mp.collect_backup_breadth(backup_req, NOW), NOW)
+        self.assertEqual(bk_rows[0]['up_count'], 3450)
+        self.assertEqual(bk_rows[0]['down_count'], 1614)
+        self.assertEqual(bk_rows[0]['limit_up_count'], 50)
+        self.assertEqual(bk_rows[0]['limit_down_count'], 6)
+        self.assertEqual(bk_rows[0]['median_method'], 'pre_open_pending')
+        self.assertTrue(bk_rows[0]['pre_open'])
+
+
     def test_southbound_realtime_and_settled_fallback(self):
         kamt_json = json.dumps({
             'data': {

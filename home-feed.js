@@ -51,8 +51,9 @@ function feedMarketPulseMarkup(){
   const upW=(b.up_count/tot*100).toFixed(1),flatW=(flat/tot*100).toFixed(1),downW=(b.down_count/tot*100).toFixed(1);
   const med=Number.isFinite(b.median_change_pct)?b.median_change_pct:null;
   const medTone=med>0?'up':med<0?'down':'';
-  const medTxt=med!==null?`${med>0?'+':''}${med.toFixed(2)}%`:'—';
-  breadthHtml=`<div class="feed-pulse-breadth"><div class="feed-pulse-line"><span class="feed-pulse-item">涨跌 <b class="up">${b.up_count.toLocaleString('en-US')}</b><i class="feed-pulse-slash">/</i><b class="down">${b.down_count.toLocaleString('en-US')}</b>${flat?`<small>（平 ${flat}）</small>`:''}</span><span class="feed-pulse-item">涨跌停 <b class="up">${Number(b.limit_up_count)||0}</b><i class="feed-pulse-slash">/</i><b class="down">${Number(b.limit_down_count)||0}</b></span><span class="feed-pulse-item">全市场中位数 <b class="${medTone}">${esc(medTxt)}</b></span></div><div class="feed-breadth-bar" aria-hidden="true"><span class="up" style="width:${upW}%"></span><span class="flat" style="width:${flatW}%"></span><span class="down" style="width:${downW}%"></span></div></div>`;
+  const medTxt=med!==null?`${med>0?'+':''}${med.toFixed(2)}%`:b.pre_open?'盘前待撮合':'—';
+  const preNote=b.pre_open&&b.date?`<small>· ${esc(b.date.slice(5))} 收盘</small>`:'';
+  breadthHtml=`<div class="feed-pulse-breadth"><div class="feed-pulse-line"><span class="feed-pulse-item">涨跌 <b class="up">${b.up_count.toLocaleString('en-US')}</b><i class="feed-pulse-slash">/</i><b class="down">${b.down_count.toLocaleString('en-US')}</b>${flat?`<small>（平 ${flat}）</small>`:''}${preNote}</span><span class="feed-pulse-item">涨跌停 <b class="up">${Number(b.limit_up_count)||0}</b><i class="feed-pulse-slash">/</i><b class="down">${Number(b.limit_down_count)||0}</b></span><span class="feed-pulse-item">全市场中位数 <b class="${medTone}">${esc(medTxt)}</b></span></div><div class="feed-breadth-bar" aria-hidden="true"><span class="up" style="width:${upW}%"></span><span class="flat" style="width:${flatW}%"></span><span class="down" style="width:${downW}%"></span></div></div>`;
  }
  const flowParts=[];
  if(sb&&Number.isFinite(sb.net_inflow_yuan)){
