@@ -33,6 +33,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -56,12 +58,22 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/dashboard.json
-          if ! git diff --cached --quiet; then
+          cp data/dashboard.json "$RUNNER_TEMP/dashboard.latest.json"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp "$RUNNER_TEMP/dashboard.latest.json" data/dashboard.json
+            git add data/dashboard.json
+            if git diff --cached --quiet; then
+              break
+            fi
             git commit -m 'Refresh dashboard data'
-            git pull --rebase origin main
-            git push
-          fi
+            if git push origin HEAD:main; then
+              break
+            fi
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 2
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: dashboard-public

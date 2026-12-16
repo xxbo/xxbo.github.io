@@ -46,5 +46,6 @@ function api(runs,artifact={name:'dashboard-public',expired:false}){return {rest
  assert(!news.includes('rustup')&&!news.includes('run_rail_tests'));assert(!publish.includes('game_sha')&&!publish.includes('Update rail game'));assert(publish.includes("workflows: ['Refresh dashboard']"));
  assert(publish.includes('prepare:')&&publish.includes('deploy:')&&publish.includes('needs: prepare'),'Pages upload and deploy must run in separate jobs to avoid artifact list race');
  assert(!news.includes("node-version: '20'")&&!publish.includes("node-version: '20'")&&!publish.includes('deploy-pages@v4')&&!publish.includes('upload-pages-artifact@v3'));
+ assert(news.includes('ref: main')&&news.includes('dashboard.latest.json')&&!news.includes('git pull --rebase'),'refresh workflow must checkout latest main and avoid single-line dashboard.json rebase conflicts');
  console.log('News-only publication: trusted latest dashboard, required v2 provenance, dual-job Pages deploy, missing/expired artifact rejection, no game dependency and same-origin query/hash redirect passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
