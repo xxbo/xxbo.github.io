@@ -8,7 +8,8 @@ const DASHBOARD = Object.freeze([
   'reading.js', 'reading-pages.js', 'market-context.js', 'context-pages.js', 'events.js',
   'event-pages.js', 'index.html', 'style.css', 'brief.js', 'topics.js', 'topic-pages.js',
   'calendar.js', 'calendar-pages.js', 'health-pages.js', 'home.js', 'app.js', 'pages.js',
-  'reader.js', 'technical.js', 'analysis-pages.js', 'data/dashboard.json', 'rail/index.html'
+  'reader.js', 'technical.js', 'analysis-pages.js', 'data/dashboard.json', 'rail/index.html',
+  'metro/index.html'
 ]);
 function copyFile(source, target, file) {
   const input = path.join(source, file), output = path.join(target, file);

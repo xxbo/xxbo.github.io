@@ -25,6 +25,13 @@ test('resolves root and rail entry paths cleanly', () => {
   assert.equal(resolvePublicRoute('/rail-city/')?.kind, 'rail-city-bridge');
 });
 
+test('serves the metro demo without exposing other files', () => {
+  assert.equal(resolvePublicRoute('/metro')?.target, '/metro/');
+  assert.equal(resolvePublicRoute('/metro/')?.target, 'metro/index.html');
+  assert.equal(resolvePublicRoute('/metro/index.html')?.kind, 'file');
+  assert.equal(resolvePublicRoute('/metro/draft.html'), null);
+});
+
 test('allows all validated dashboard public assets and fresh snapshot JSON', () => {
   for (const file of PUBLIC_FILES) {
     const resolved = resolvePublicRoute('/' + file);

@@ -33,6 +33,7 @@ export const PUBLIC_FILES: ReadonlySet<string> = new Set([
   'analysis-pages.js',
   'data/dashboard.json',
   'rail/index.html',
+  'metro/index.html',
 ]);
 
 export interface ResolvedRoute {
@@ -76,18 +77,18 @@ export function resolvePublicRoute(rawPathname: string): ResolvedRoute | null {
     };
   }
 
-  if (decoded === '/rail') {
+  if (decoded === '/rail' || decoded === '/metro') {
     return {
       kind: 'redirect',
-      target: '/rail/',
+      target: decoded + '/',
       cacheControl: 'no-cache',
     };
   }
 
-  if (decoded === '/rail/') {
+  if (decoded === '/rail/' || decoded === '/metro/') {
     return {
       kind: 'file',
-      target: 'rail/index.html',
+      target: decoded.slice(1) + 'index.html',
       cacheControl: 'no-cache',
     };
   }
