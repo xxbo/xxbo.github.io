@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>深湾地铁 · 乘客导视设计</title>
+<title>深湾地铁 · 乘客导视设计（优化版）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--blue:#134fe6;--ink:#101825;--head:76px;--hh:calc(100dvh - var(--head));font-family:Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--ink);background:#e6e9ed;font-synthesis:weight}
+:root{--blue:#1646a8;--ink:#101825;--head:76px;--hh:calc(100dvh - var(--head));font-family:"Barlow","DIN Alternate","Bahnschrift","SF Pro Display","PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#e6e9ed;font-synthesis:weight}
 *{box-sizing:border-box}body,h1,h2,p{margin:0}
 body{height:100vh;height:100dvh;overflow:hidden}
 button{font:inherit;font-weight:500;cursor:pointer;border:0;color:inherit;background:none;white-space:nowrap;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:9px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -33,7 +36,7 @@ main{position:relative;height:calc(100% - var(--head));isolation:isolate;overflo
 .rod:after{content:'';position:absolute;bottom:0;left:-29%;height:1.65cqw;width:158%;background:linear-gradient(90deg,#15181c,#43464c 28%,#181b21 80%,#0b0f13);border-radius:.2cqw .2cqw 0 0;box-shadow:inset 0 1px 1px #ffffff69,inset 0 -.4cqw .4cqw #0009}
 .rod:first-child{left:12%}.rod:nth-child(2){right:12%}
 .frame{position:relative;padding:.62cqw;border-radius:.85cqw;background:linear-gradient(180deg,#55595d,#14171d 1.4%,#11141a 98%,#080b10);box-shadow:0 1px 1px #ffffff80 inset,0 0 0 1px #0a0c0f,0 .4cqw 0 #15191d,0 .56cqw 0 #030507,0 .85cqw .8cqw #0b122479,0 2cqw 3.5cqw #050c1e47}
-#sign{display:block;width:100%;height:auto;border-radius:.35cqw;background:#13181f}
+#sign{display:block;width:100%;height:auto;border-radius:.35cqw;background:#13181f;font-variant-numeric:tabular-nums}
 .frame:after{content:'';position:absolute;inset:.55cqw;pointer-events:none;box-shadow:inset 0 0 .85cqw #05080c66;background:linear-gradient(113deg,#ffffff07,transparent 50%,#ffffff04);border-radius:.35cqw}
 .arrivals .mount{width:min(72vw,calc(var(--hh) * 1.45),1480px)}
 .arrivals .frame,.lcd .frame{padding:1.1cqw;background:linear-gradient(175deg,#282c30,#06080a 28%,#131517);border-radius:1.2cqw}
@@ -65,7 +68,7 @@ main{position:relative;height:calc(100% - var(--head));isolation:isolate;overflo
 .play svg{width:16px}
 .pop{position:absolute;bottom:calc(100% + 22px);left:0;padding:8px;border-radius:18px;width:242px;max-height:min(54dvh,490px);overflow:auto}
 .pop button{width:100%;display:flex;justify-content:start;gap:14px;padding:10px 12px;border-radius:10px}
-.pop button span{font:600 13px Arial;color:#637184}
+.pop button span{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;color:#637184}
 .pop button.on{background:#e7efff;color:var(--blue);font-weight:700}.pop button svg{margin-left:auto;width:16px}
 dialog{color:inherit;max-width:min(510px,92vw);max-height:87dvh;margin:auto;border:none;border-radius:22px;padding:30px 32px;box-shadow:0 22px 70px #0003}
 dialog::backdrop{background:#0613236b;backdrop-filter:blur(6px)}
@@ -117,7 +120,7 @@ dialog a{color:#104fd4;text-underline-offset:3px}dialog footer div{margin-top:10
 .service>strong{min-width:96px;font-size:14px}
 .service>span{font-size:14px;color:#41516a}
 #pages .nb{display:inline-flex;align-items:center;justify-content:center;color:#fff;min-width:28px;height:27px;border-radius:6px;font-weight:bold;padding:0 5px;font-size:17px}
-#pages .exitKey{background:#ffda27;color:#171923;min-width:55px;font-size:15px}
+#pages .exitKey{background:#f5cb24;color:#171923;min-width:55px;font-size:15px}
 #pages .modeBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:17px 0 8px;flex-wrap:wrap}
 .modeBar h3{margin:0}
 .day{display:flex;background:#eef2f8;padding:3px;border-radius:10px;gap:3px}
@@ -146,7 +149,7 @@ dialog a{color:#104fd4;text-underline-offset:3px}dialog footer div{margin-top:10
 .network .on em{color:#154eca}
 .network button .nb{min-width:24px!important;font-size:15px!important;height:24px!important}
 #pages .hint{margin:14px 0 4px;font-size:14px}
-#viewSide{border-radius:24px;color:#1b467f;background:#edf3fb}
+#viewSide,#lcdMode{border-radius:24px;color:#1b467f;background:#edf3fb}#lcdMode[aria-pressed=true]{background:var(--blue);color:#fff}
 #pages .network b{font-size:14px;color:#40526a;font-weight:500}
 #guideBtn,#mapBtn{gap:7px}
 #guideBtn svg,#mapBtn svg{width:18px}
@@ -193,12 +196,36 @@ dialog a{color:#104fd4;text-underline-offset:3px}dialog footer div{margin-top:10
 #motion:disabled .toggle{opacity:.62}
 #motion .toggle:after{transition-timing-function:var(--settle)}
  .countBars{transform-box:fill-box;transform-origin:center bottom}
-.signalPlate{opacity:0;pointer-events:none}
-@keyframes lamp{0%{opacity:1}60%,100%{opacity:0}}
-/* A single paint changes both foreground and background. */
-@keyframes inverse{
- 0%{fill:var(--paper);color:var(--on)}
- 60%,100%{fill:none;color:var(--off)}
+.doorNudge{transform-box:fill-box;transform-origin:center}
+/* Crisp smooth-edged plateau inversion: clearly visible at a glance, without outward expansion or harsh 1-frame snap */
+@keyframes pillSignal{
+ 0%,34%{fill:var(--on-bg);stroke:var(--on-border)}
+ 50%,84%{fill:var(--off-bg);stroke:var(--off-border)}
+ 100%{fill:var(--on-bg);stroke:var(--on-border)}
+}
+@keyframes pillText{
+ 0%,34%{fill:var(--on-fg)}
+ 50%,84%{fill:var(--off-fg)}
+ 100%{fill:var(--on-fg)}
+}
+@keyframes dotCore{
+ 0%,34%{fill:#f5cb24}
+ 50%,84%{fill:#ffffff}
+ 100%{fill:#f5cb24}
+}
+@keyframes etaBreathe{
+ 0%,34%{opacity:.22}
+ 50%,84%{opacity:.06}
+ 100%{opacity:.22}
+}
+@keyframes etaStroke{
+ 0%,34%{opacity:1;stroke-width:3}
+ 50%,84%{opacity:.35;stroke-width:2}
+ 100%{opacity:1;stroke-width:3}
+}
+@keyframes doorNudge{
+ 0%,100%{transform:translateX(0)}
+ 50%{transform:translateX(var(--nudge))}
 }
 @keyframes liftIn{from{transform:translateY(6px);opacity:.48}to{transform:translateY(0);opacity:1}}
 @keyframes hintIn{from{opacity:.52}to{opacity:1}}
@@ -211,12 +238,12 @@ dialog a{color:#104fd4;text-underline-offset:3px}dialog footer div{margin-top:10
  body:not(.still) nav button[aria-pressed=true]:after{animation:tabRule .34s var(--settle)}
  body:not(.still) dialog[open],body:not(.still) #list:not([hidden]){animation:panelIn .24s var(--settle)}
  body:not(.still) dialog[open]::backdrop{animation:hintIn .21s var(--settle)}
- #sign{--beat:1s steps(1,end) infinite}
- #sign .routeLayer .signalPlate{animation:lamp var(--beat)}
- body:not(.still) #sign .invertSignal{animation:inverse var(--beat)}
- body:not(.still) #sign .invertSignal>.signalPlate{opacity:1;fill:inherit}
- body:not(.still) #sign .invertSignal>.signalPlate>rect{fill:inherit}
- body:not(.still) #sign .invertSignal>text{fill:currentColor}
+ body:not(.still) #sign .sigBox{fill:var(--on-bg);stroke:var(--on-border);animation:pillSignal 1.15s cubic-bezier(.4,0,.2,1) infinite}
+ body:not(.still) #sign .sigTxt{fill:var(--on-fg);animation:pillText 1.15s cubic-bezier(.4,0,.2,1) infinite}
+ body:not(.still) #sign .dotCore{animation:dotCore 1.15s cubic-bezier(.4,0,.2,1) infinite}
+ body:not(.still) #sign .pulseFill{animation:etaBreathe 1.15s cubic-bezier(.4,0,.2,1) infinite}
+ body:not(.still) #sign .pulseStroke{animation:etaStroke 1.15s cubic-bezier(.4,0,.2,1) infinite}
+ body:not(.still) #sign .doorNudge{animation:doorNudge 1s ease-in-out infinite}
  #sign[data-fx~="opening"] .doorWing{animation:slideDoor .64s cubic-bezier(.4,.04,.16,1) backwards}
  body:not(.still) #sign[data-fx~="scene"] .screenBody{animation:hintIn .25s var(--settle)}
  body:not(.still) #sign[data-fx~="layout"] .platformLayout{animation:liftIn .46s var(--settle) both}
@@ -248,7 +275,7 @@ dialog a{color:#104fd4;text-underline-offset:3px}dialog footer div{margin-top:10
 <div class="mount"><i class="rod"></i><i class="rod"></i><div class="frame"><svg id="sign" role="img" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
 </div>
 <div class="tools">
-<div class="play" id="phases" hidden><button data-phase="0">行驶中</button><button data-phase="1">即将到站</button><button data-phase="2">已到站</button><i class="divider"></i><button id="viewSide" title="切换到另一侧的车门屏">换侧</button><button id="auto"></button></div>
+<div class="play" id="phases" hidden><button data-phase="0">行驶中</button><button data-phase="1">即将到站</button><button data-phase="2">已到站</button><i class="divider"></i><button id="lcdMode" title="切换行驶中局部近站/全线图">全线</button><button id="viewSide" title="切换到另一侧的车门屏">换侧</button><button id="auto"></button></div>
 <div class="dock">
 <div class="stops">
 <button id="prev" aria-label="上一站" data-i="left"></button>
@@ -271,10 +298,10 @@ dialog a{color:#104fd4;text-underline-offset:3px}dialog footer div{margin-top:10
 <dialog id="notes" aria-labelledby="noteTitle">
 <h2 id="noteTitle">深湾地铁 · 导视设计<button id="close" data-i="close" aria-label="关闭"></button></h2>
 <p>沿用黑白分区和蓝色车内屏。11 号线的线路标记改用紫红色，黄色突出出口位置。</p>
-<button id="motion" aria-pressed="true"><span>导视动效<small id="motionHint">每秒闪烁一次，突出当前关键信息</small></span><i class="toggle"></i></button>
+<button id="motion" aria-pressed="true"><span>导视动效<small id="motionHint">高对比柔化脉冲，醒目且不刺眼</small></span><i class="toggle"></i></button>
 <h3>站台上，先认站名和方向</h3><p>近站图标出上一站、本站和下一站。打开全线图可以选站，车站指南收录各站首末班、换乘、主要出口、卫生间和无障碍电梯。复杂枢纽的出口按站厅指引展开。</p>
 <h3>等车时，看时间和车厢</h3><p>两班车的等待时间上下对齐，竖条数量和颜色同时表示拥挤程度。商务车厢与普通车厢分区显示，乘坐商务车厢须留意现场核验和计费提示。</p>
-<h3>上车后，看这扇门开不开</h3><p>点击“换侧”可对照同一节车厢两侧的门上屏。“演示”会依次播放行驶、进站和到站状态，到站时显示站台设施示意图。</p>
+<h3>上车后，看这扇门开不开</h3><p>点击“换侧”可对照同一节车厢两侧的门上屏。“演示”会依次播放行驶、进站和到站状态，即将到站时提前展示站台设施与车厢对齐位置。</p>
 <footer>独立概念设计，按红岭南至碧头全程车演示。实景为合成图。倒计时、拥挤度、车门编号、站台编号、门侧和设施相对位置均为模拟，出行请以车站现场为准。<div>
 <a href="https://www.szmc.net/map/" target="_blank" rel="noopener">深圳 · 线路图</a>
 <a href="https://www.sznews.com/news/content/2020-11/23/content_23746132_0.htm" target="_blank" rel="noopener">深铁车内屏</a>
@@ -332,8 +359,8 @@ const colors={1:'#008c55',2:'#b46223',3:'#158fce',5:'#9e48b7',6:'#198a82',7:'#25
 const redirects={1:'罗湖 / 机场东',2:'赤湾 / 溪涌  ·  与 8 号线贯通',3:'福保 / 坪地六联',5:'赤湾 / 大剧院',6:'科学馆 / 松岗',7:'深大丽湖 / 太安',9:'前湾 / 文锦',10:'福田口岸 / 双拥街',12:'左炮台东 / 松岗',13:'深圳湾口岸 / 李松蓢',14:'岗厦北 / 沙田',20:'机场北 / 会展城'};
 const linked={4:'国铁福田站',9:'B1 口可转乘深中跨市公交',12:'宝安机场 T3 航站楼、穗深城际深圳机场站',13:'穗深城际深圳机场北站'};
 const xfer={"1":{"heads":["机场东","罗湖"],"tm":{"5":[["06:41","06:02","23:21","23:47"],["06:35","06:02","23:21","23:47"],["06:35","06:02","00:21","00:47"]],"9":[["06:12","05:45","23:46","23:22"],["06:24","06:01","23:46","23:22"],["06:24","06:01","00:46","00:22"]]},"url":"https://m.bendibao.com/ditie/xl_192.shtml"},"2":{"heads":["溪涌","赤湾"],"tm":{"3":[["06:03","06:08","23:35","23:51"],["06:10","06:11","23:35","23:51"],["06:10","06:11","00:35","00:51"]],"4":[["05:59","06:13","23:31","23:55"],["06:06","06:15","23:31","23:55"],["06:06","06:15","00:31","00:55"]],"7":[["05:50","06:33","23:02","00:24"],["05:38","06:33","23:02","00:24"],["05:38","06:33","00:02","01:24"]]},"url":"https://m.bendibao.com/ditie/xl_193.shtml"},"3":{"heads":["坪地六联","福保"],"tm":{"4":[["06:08","06:03","23:08","00:21"],["06:08","06:03","23:08","00:21"],["06:08","06:06","00:08","01:04"]]},"url":"https://m.bendibao.com/ditie/xl_194.shtml"},"5":{"heads":["大剧院","赤湾"],"tm":{"9":[["05:53","05:58","23:28","23:58"],["06:13","06:07","23:28","23:58"],["06:13","06:07","00:28","00:58"]]},"url":"https://m.bendibao.com/ditie/xl_196.shtml"},"6":{"heads":["松岗","科学馆"],"tm":{"20":[["—","06:20","—","23:00"],["—","06:20","—","23:00"],["—","06:20","—","00:30"]]},"url":"https://m.bendibao.com/ditie/xl_280.shtml"},"7":{"heads":["太安","深大丽湖"],"tm":{"1":[["06:00","06:29","23:44","23:17"],["06:09","06:33","23:44","23:17"],["06:09","06:33","00:44","00:17"]],"5":[["05:42","06:30","23:26","23:35"],["05:51","06:33","23:26","23:35"],["05:51","06:33","00:26","00:35"]]},"url":"https://m.bendibao.com/ditie/xl_281.shtml"},"9":{"heads":["文锦","前湾"],"tm":{"0":[["06:05","06:07","00:01","23:07"],["06:04","06:07","00:01","23:07"],["06:17","06:27","01:01","00:07"]],"5":[["06:06","06:03","23:32","23:37"],["06:00","06:03","23:32","23:37"],["06:22","06:05","00:32","00:37"]],"6":[["06:10","06:00","23:21","23:47"],["06:21","05:58","23:21","23:48"],["06:30","06:09","00:21","00:48"]]},"url":"https://m.bendibao.com/ditie/xl_283.shtml"},"10":{"heads":["双拥街","福田口岸"],"tm":{"3":[["06:11","06:14","23:06","23:48"],["06:15","06:18","23:06","23:48"],["06:15","06:18","00:06","00:48"]]},"url":"https://m.bendibao.com/ditie/xl_284.shtml"},"12":{"heads":["松岗","左炮台东"],"tm":{"8":[["06:02","06:25","23:15","00:11"],["06:02","06:25","23:15","00:11"],["06:02","06:25","00:15","01:11"]],"14":[["06:05","06:22","23:57","23:28"],["06:05","06:22","23:57","23:28"],["06:05","06:22","00:57","00:28"]],"20":[["—","06:05","—","23:00"],["—","06:05","—","23:00"],["—","06:05","—","00:00"]]},"url":"https://m.bendibao.com/ditie/xl_286.shtml"},"13":{"heads":["李松蓢","深圳湾口岸"],"tm":{"7":[["06:34","06:37","23:04","23:59"],["06:34","06:37","23:04","23:59"]]},"url":"https://m.bendibao.com/ditie/xl_437.shtml"},"14":{"heads":["沙田","岗厦北"],"tm":{"3":[["06:00","—","23:30","—"],["06:00","—","23:30","—"],["06:00","—","00:30","—"]]},"url":"https://m.bendibao.com/ditie/xl_436.shtml"},"20":{"heads":["会展城","机场北"],"tm":{"13":[["07:00","—","22:16","—"],["07:00","—","22:16","—"],["07:00","—","22:16","—"]]},"url":"https://m.bendibao.com/ditie/xl_427.shtml"}};
-const ink='#101722',dark='#141a22',gray='#505d6b',blue='#124fdf',yellow='#ffda27',white='#fff',muted='#89949f';
-let opposite=false,selected=9,dir=1,tab='platform',phase=0,auto=null,scene=true,epoch=Date.now();
+const ink='#101722',dark='#141a22',gray='#536070',blue='#1646a8',yellow='#f5cb24',white='#fff',muted='#8c97a4',bizGold='#d8a254',bizInk='#6f4312',bizBg='#f7ecd9';
+let opposite=false,selected=9,dir=1,tab='platform',phase=0,lcdFull=false,lcdTick=0,auto=null,scene=true,epoch=Date.now();
 const mobile=()=>matchMedia('(max-width:700px) and (orientation:portrait)').matches;
 const seq=()=>dir>0?stops:[...stops].reverse();
 function txt(x,y,s,size,c=white,w=600,align='start',extra=''){return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'" font-weight="'+w+'" text-anchor="'+align+'" '+extra+'>'+s+'</text>'}
@@ -365,7 +392,7 @@ function layer(kind,body,style=''){
 }
 function setBoard(w,h,body,alt,eta='',batch=0){
  const s=$('sign'),prev=lastView;
- const state={tab,selected,dir,phase,opposite,w,body,eta,batch,playCue};
+ const state={tab,selected,dir,phase,lcdFull,opposite,w,body,eta,batch,playCue};
  if(prev&&prev.body===body&&prev.playCue===playCue)return;
  const sceneChanged=!prev||prev.tab!==tab;
  const stopChanged=sceneChanged||selected!==prev.selected||dir!==prev.dir;
@@ -380,11 +407,9 @@ function setBoard(w,h,body,alt,eta='',batch=0){
  }
  if(tab==='lcd'){
    if(phaseChanged&&!stopChanged)fx.push('phase');
-   if(phase===2&&(phaseChanged||flip||demoStart)){
-     fx.push('layout');
-     if(!opposite)fx.push('opening')
-   }
-   if((flip||stopChanged||(prev&&prev.phase===2))&&!sceneChanged)fx.push('map')
+   if(phase>=1&&((!prev||prev.phase===0)||stopChanged||flip||demoStart))fx.push('layout');
+   if(phase===2&&(phaseChanged||flip||demoStart)&&!opposite)fx.push('opening');
+   if(phase===0&&(flip||stopChanged||(prev&&(prev.phase>=1||prev.lcdFull!==lcdFull)))&&!sceneChanged)fx.push('map')
  }
  s.setAttribute('viewBox','0 0 '+w+' '+h);
  s.setAttribute('aria-label',alt);
@@ -403,14 +428,13 @@ function route(w,idx,ordered,car=false,small=false){
  let b=box(Math.min(begin,cx),lineY-7,Math.abs(cx-begin),14,lc)+box(Math.min(cx,end),lineY-7,Math.abs(end-cx),14,blue);
  const focus=!car||phase===0;
  if(focus){
-   const width=Math.min(step-10,Math.max(148,arr[pos].cn.length*40+20,arr[pos].en.length*12+20));
-   b+=layer('signalPlate',box(cx-width/2,lineY+32,width,81,yellow,7));
+   const width=Math.min(step-10,Math.max(154,arr[pos].cn.length*40+24,arr[pos].en.length*12+24));
+   b+='<rect class="sigBox" x="'+(cx-width/2)+'" y="'+(lineY+32)+'" width="'+width+'" height="81" rx="9" stroke-width="3" fill="#f5cb24" stroke="#d9aa0c" style="--on-bg:#f5cb24;--on-border:#d9aa0c;--off-bg:#fdf6d8;--off-border:#f5cb24"/>';
  }
  arr.forEach((s,i)=>{
- const past=i<pos,now=i===pos,tc=now?blue:past?'#77828f':ink,mid=x(i);
+ const past=i<pos,now=i===pos,tc=now?blue:past?'#7b8694':ink,mid=x(i);
  if(i<count-1&&i>=pos)b+=g(mid+(mirror?-step:step)/2,lineY,.94,path('M-7 -7H0L8 0 0 7H-7L1 0Z',white),mirror?180:0);
- b+=now?dot(mid,lineY,28,white)+dot(mid,lineY,24,blue)+dot(mid,lineY,15,white)+dot(mid,lineY,8,blue):dot(mid,lineY,14,white,past?lc:blue,7);
- if(now&&focus)b+=layer('signalPlate',dot(mid,lineY,15,yellow));
+ b+=now?dot(mid,lineY,27,white)+dot(mid,lineY,23,blue)+dot(mid,lineY,14,white)+(focus?'<circle class="dotCore" cx="'+mid+'" cy="'+lineY+'" r="11" fill="'+yellow+'"/>':dot(mid,lineY,9,blue)):dot(mid,lineY,14,white,past?lc:blue,7);
  const cn=now?40:34;
  b+=txt(mid,lineY+73,s.cn,cn,tc,700,'middle')+txt(mid,lineY+102,s.en,s.en.length>14?18:22,now?blue:past?'#78828e':gray,now?700:500,'middle');
  b+=badges(mid,lineY+135,s.lines,31,past);
@@ -424,6 +448,79 @@ function route(w,idx,ordered,car=false,small=false){
  b+=txt(mid,lineY-39,past?'已过':now?(!idx?'本站':phase===1?'即将到站':'下一站'):'+'+time+' 分',now?26:23,tc,now?700:500,'middle');
  }
  });
+ if(car)b+=txt(w-36,228,'局部近站  1 / 2',17,'#6a788b',500,'end');
+ return b
+}
+
+function fullRoute(w,idx,ordered,small=false){
+ const mirror=mirrored(),lineCol=colors[11],lc='#bcc5d0',n=ordered.length;
+ let b='';
+ const rem=Math.abs(ordered.at(-1).min-ordered[idx].min);
+ b+=txt(38,28,'11 号线全线   Full Line ('+n+' 站)',small?19:21,ink,700)+txt(w-36,28,(rem?'距终点约 '+rem+' 分  ·  ':'')+'全线视图  2 / 2',small?17:18,'#5b687a',500,'end');
+ if(!small){
+   const pad=46,step=(w-2*pad)/(n-1),lineY=64;
+   const x=i=>pad+step*(mirror?n-1-i:i),cx=x(idx),x0=x(0),x1=x(n-1);
+   b+=box(Math.min(x0,cx),lineY-5,Math.abs(cx-x0),10,lc,5)+box(Math.min(cx,x1),lineY-5,Math.abs(x1-cx),10,lineCol,5);
+   ordered.forEach((s,i)=>{
+     const past=i<idx,now=i===idx,mid=x(i);
+     const tc=now?lineCol:past?'#8792a0':ink;
+     const chars=Array.from(s.cn);
+     const colH=chars.length*22+14;
+     if(now){
+       b+='<rect class="sigBox" x="'+(mid-21)+'" y="'+(lineY+18)+'" width="42" height="'+colH+'" rx="7" stroke-width="2.5" fill="#f5cb24" stroke="#d9aa0c" style="--on-bg:#f5cb24;--on-border:#d9aa0c;--off-bg:#fdf6d8;--off-border:#f5cb24"/>';
+     }
+     if(now){
+       b+=dot(mid,lineY,15,white)+dot(mid,lineY,12,lineCol)+dot(mid,lineY,7,white)+'<circle class="dotCore" cx="'+mid+'" cy="'+lineY+'" r="6" fill="'+yellow+'"/>';
+     }else{
+       b+=dot(mid,lineY,7.5,white,past?lc:lineCol,4);
+     }
+     chars.forEach((ch,ci)=>{
+       b+=txt(mid,lineY+39+ci*22,ch,now?21:19,tc,now?700:past?500:600,'middle');
+     });
+     const badgeY=lineY+32+chars.length*22+14;
+     if(s.lines.length){
+       const bw=17,gap=3,tot=s.lines.length*bw+(s.lines.length-1)*gap;
+       s.lines.forEach((ln,li)=>{
+         const bx=mid-tot/2+li*(bw+gap);
+         b+=box(bx,badgeY-9,bw,bw,past?'#a5aeb9':colors[ln],3.5)+txt(bx+bw/2,badgeY+4,ln,11,white,700,'middle');
+       });
+     }else if(s.id===12){
+       b+=plane(mid,badgeY,20,past?muted:ink);
+     }
+   });
+ }else{
+   // Mobile portrait: clean 2-row snake (11 stops per row)
+   const half=11,pad=44,step=(w-2*pad)/(half-1),y1=68,y2=168;
+   const pt=i=>{
+     const row=i<half?0:1;
+     const col=row===0?i:(2*half-1-i);
+     const rx=pad+step*(mirror?(half-1-col):col);
+     return {x:rx,y:row===0?y1:y2,row};
+   };
+   for(let i=0;i<n-1;i++){
+     const p1=pt(i),p2=pt(i+1),segCol=i<idx?lc:lineCol;
+     if(p1.row===p2.row){
+       b+=box(Math.min(p1.x,p2.x),p1.y-4,Math.abs(p2.x-p1.x),8,segCol);
+     }else{
+       const sideX=mirror?pad-20:w-pad+20;
+       b+='<path d="M'+p1.x+' '+p1.y+'H'+sideX+'V'+p2.y+'H'+p2.x+'" fill="none" stroke="'+segCol+'" stroke-width="8" stroke-linejoin="round"/>';
+     }
+   }
+   ordered.forEach((s,i)=>{
+     const p=pt(i),past=i<idx,now=i===idx,tc=now?lineCol:past?'#8792a0':ink;
+     const labelY=p.y+28;
+     const shortName=s.cn.length>3?s.cn.slice(0,3)+'…':s.cn;
+     if(now){
+       b+='<rect class="sigBox" x="'+(p.x-33)+'" y="'+(labelY-18)+'" width="66" height="26" rx="6" stroke-width="2" fill="#f5cb24" stroke="#d9aa0c" style="--on-bg:#f5cb24;--on-border:#d9aa0c;--off-bg:#fdf6d8;--off-border:#f5cb24"/>';
+     }
+     if(now){
+       b+=dot(p.x,p.y,13,white)+dot(p.x,p.y,10.5,lineCol)+dot(p.x,p.y,6,white)+'<circle class="dotCore" cx="'+p.x+'" cy="'+p.y+'" r="5" fill="'+yellow+'"/>';
+     }else{
+       b+=dot(p.x,p.y,6.5,white,past?lc:lineCol,3.5);
+     }
+     b+=txt(p.x,labelY,shortName,now?16:15,tc,now?700:500,'middle');
+   });
+ }
  return b
 }
 function board(){
@@ -468,47 +565,64 @@ function arrival(){
  let m=mobile(),w=m?830:1400,s=stops[selected],to=seq().at(-1),plat=dir>0?2:1,terminal=to===s;
  let elapsed=Math.floor((Date.now()-epoch)/1000),left=114-elapsed%240;
  if(left< -10)left+=240;
- let b=box(0,0,w,720,'#0d141e')+box(0,0,w,119,colors[11])+badge(76,59,11,81).replace(colors[11],white).replaceAll('<path fill="#fff"','<path fill="'+colors[11]+'"');
- b+=txt(151,m?65:77,s.cn,53)+(!m?txt(160+s.cn.length*54,77,s.en,32,white,500):'')+txt(w-53,81,clock(),61,white,600,'end');
+ let b=box(0,0,w,720,'#f9fbff')+box(0,0,w,119,colors[11])+badge(76,59,11,81).replace(colors[11],white).replaceAll('<path fill="#fff"','<path fill="'+colors[11]+'"');
+ b+=txt(151,m?65:77,s.cn,53)+(!m?txt(160+s.cn.length*54,77,s.en,32,'#f2dce7',500):'')+txt(w-53,81,clock(),61,white,600,'end');
  const tx=m?182:315;
  if(m)b+=txt(461,72,plat+' 站台',30);
- if(m)b+=txt(152,105,s.en,21,white,500);
- if(!m)b+=box(874,28,2,63,'#ffffff70')+txt(918,73,plat+' 站台',39)+txt(1056,73,'Platform',25,white,500);
- b+=txt(44,168,'班次',26,'#becadb')+txt(110,168,'Train',22,'#becadb',500)+txt(tx,168,terminal?'始发站':'终点站',26,'#becadb')+txt(tx+91,168,terminal?'Origin':'Destination',22,'#becadb',500)+txt(w-45,168,'预计到站  Arrival',25,'#becadb',500,'end');
+ if(m)b+=txt(152,105,s.en,21,'#f2dce7',500);
+ if(!m)b+=box(874,28,2,63,'#ffffff55')+txt(918,73,plat+' 站台',39)+txt(1056,73,'Platform',25,'#f2dce7',500);
+ b+=txt(44,168,'班次',25,'#5e6b7c')+txt(106,168,'Train',21,'#6f7d8f',500)+txt(tx,168,terminal?'始发站':'终点站',25,'#5e6b7c')+txt(tx+88,168,terminal?'Origin':'Destination',21,'#6f7d8f',500)+txt(w-45,168,'预计到站  Arrival',24,'#5e6b7c',500,'end');
  [0,1].forEach((v,i)=>{
- let y=190+i*146,sec=left+i*240,col=i?'#c1cbda':'#67efbf';
- b+=box(39,y-3,w-78,2,'#37404d')+txt(44,y+68,i?'后续':'本班',m?34:40,i?'#c1cbda':white)+txt(45,y+106,i?'Following':'Next',24,'#becadb',500);
- const dest=terminal?seq()[0]:to;b+=txt(tx,y+73,dest.cn,m?54:64,i?'#d2d9e4':white)+txt(tx+2,y+115,dest.en,29,i?'#b0bbcb':white,500);
+ let y=190+i*146,sec=left+i*240,col=i?'#6c7a8c':'#0b7d56';
+ b+=box(39,y-3,w-78,1.5,'#dce3ed')+txt(44,y+68,i?'后续':'本班',m?34:40,i?'#6c7a8c':ink,i?500:700)+txt(45,y+106,i?'Following':'Next',23,i?'#8a96a6':'#556375',500);
+ const dest=terminal?seq()[0]:to;b+=txt(tx,y+73,dest.cn,m?54:64,i?'#556375':ink,i?600:700)+txt(tx+2,y+115,dest.en,28,i?'#8592a3':'#4d5b6d',500);
  if(!m){
  let via=seq().slice(seq().indexOf(s)+1).find(st=>st.id===12);
- b+=txt(710,y+64,terminal?'本站终到':via?'经机场':'各站停车',33,i?'#c1cbda':white)+txt(711,y+106,terminal?'Terminus':via?'Via Airport':'All stops',25,'#bcc9db',500);
- if(via&&!terminal)b+=plane(855,y+51,43,white)
+ b+=txt(710,y+64,terminal?'本站终到':via?'经机场':'各站停车',32,i?'#6c7a8c':'#1f2c3d',i?500:600)+txt(711,y+106,terminal?'Terminus':via?'Via Airport':'All stops',24,i?'#8a96a6':'#5b687a',500);
+ if(via&&!terminal)b+=plane(855,y+51,42,i?'#8a96a6':'#1f2c3d')
  }
  b+='<g class="eta">';
  if(!i){
-   const ew=sec<=20?(m?202:238):182;
-   b+='<g class="invertSignal" style="--paper:#67efbf;--on:#0b1920;--off:'+col+'">'+layer('signalPlate',box(w-ew-25,y+12,ew,118,col,9))
+   const ew=sec<=20?(m?210:246):198,ex=w-ew-25;
+   if(sec<=20){
+     b+='<g style="--on-bg:#0b7d56;--on-border:#0b7d56;--off-bg:#dff5ec;--off-border:#0b7d56;--on-fg:#ffffff;--off-fg:#0b7d56">'
+      +'<rect class="sigBox" x="'+ex+'" y="'+(y+12)+'" width="'+ew+'" height="118" rx="10" stroke-width="3" fill="#0b7d56"/>'
+      +txt(w-43,y+69,sec<1?'已到站':'即将到站',m?42:50,white,700,'end','class="sigTxt"')
+      +txt(w-45,y+110,sec<1?'Arrived':'Arriving',26,white,600,'end','class="sigTxt"')
+      +'</g>';
+   }else{
+     b+=box(ex,y+12,ew,118,'#eaf7f2',10)
+      +'<rect class="pulseFill" x="'+ex+'" y="'+(y+12)+'" width="'+ew+'" height="118" rx="10" fill="#0b7d56"/>'
+      +'<rect class="pulseStroke" x="'+ex+'" y="'+(y+12)+'" width="'+ew+'" height="118" rx="10" fill="none" stroke="#0b7d56" stroke-width="2.5"/>'
+      +txt(w-134,y+105,Math.ceil(sec/60),96,col,700,'end')
+      +txt(w-104,y+65,'分',35,col,600)
+      +txt(w-104,y+103,'min',26,col,500);
+   }
+ }else{
+   if(sec<=20)b+=txt(w-43,y+69,sec<1?'已到站':'即将到站',m?42:50,col,700,'end')+txt(w-45,y+110,sec<1?'Arrived':'Arriving',26,col,600,'end');
+   else b+=txt(w-134,y+105,Math.ceil(sec/60),96,col,700,'end')+txt(w-104,y+65,'分',35,col,600)+txt(w-104,y+103,'min',26,col,500);
  }
- if(sec<=20)b+=txt(w-43,y+69,sec<1?'已到站':'即将到站',m?42:50,col,700,'end')+txt(w-45,y+110,sec<1?'Arrived':'Arriving',27,col,500,'end');
- else b+=txt(w-134,y+105,Math.ceil(sec/60),98,col,700,'end')+txt(w-104,y+65,'分',37,col)+txt(w-104,y+103,'min',27,col);
- b+=i?'</g>':'</g></g>';
+ b+='</g>';
  });
- let levels=[1,2,2,3,3,2,1,1],cs=['','#67efbf','#ffd55a','#ff805f'];
- b+=box(0,482,w,238,'#1e2938')+txt(43,533,'本班拥挤度',30)+(!m?txt(43,575,'Car occupancy',24,'#c6d2e2',500):'');
+ let levels=[1,2,2,3,3,2,1,1],cs=['','#138f63','#d48c00','#d64531'];
+ b+=box(0,482,w,238,'#eef2f7')+box(0,482,w,1.5,'#d5dde8')+txt(43,533,'本班拥挤度',29,ink,700)+(!m?txt(43,573,'Car occupancy',23,'#5b687a',500):'');
  let start=m?42:289,dw=(w-start-(m?32:405))/8;
  for(let i=0;i<8;i++){
- let num=dir>0?8-i:i+1,level=levels[(num+selected+Math.floor((elapsed+125)/240))%8],x=start+i*dw,y=m?555:526;
- b+=box(x,y,dw-10,62,'#0e1621',9)+txt(x+14,y+43,num,32)+layer('countBars',Array.from({length:level},(_,k)=>box(x+43+11*k,y+18,7,27,cs[level],2)).join(''),'--wait:'+(i*26+50)+'ms')
+ let num=dir>0?8-i:i+1,isBiz=num<=2,level=levels[(num+selected+Math.floor((elapsed+125)/240))%8],x=start+i*dw,y=m?555:526;
+ b+=box(x,y,dw-10,62,isBiz?bizBg:white,9);
+ b+='<rect x="'+x+'" y="'+y+'" width="'+(dw-10)+'" height="62" rx="9" fill="none" stroke="'+(isBiz?bizGold:'#cfd8e4')+'" stroke-width="'+(isBiz?2:1.5)+'"/>';
+ if(isBiz)b+=box(x+8,y,dw-26,4,bizGold,2);
+ b+=txt(x+14,y+43,num,32,isBiz?bizInk:ink,700)+layer('countBars',Array.from({length:level},(_,k)=>box(x+43+11*k,y+18,7,27,cs[level],2)).join(''),'--wait:'+(i*26+50)+'ms')
  }
- ;['宽松','适中','拥挤'].forEach((a,i)=>{let x=w-(m?365:366)+i*113,y=m?524:558;b+=dot(x,y-8,10,cs[i+1])+txt(x+20,y,a,26,white,500)});
+ ;['宽松','适中','拥挤'].forEach((a,i)=>{let x=w-(m?365:366)+i*113,y=m?524:558;b+=dot(x,y-8,9,cs[i+1])+txt(x+19,y,a,25,'#323f50',600)});
  let startY=m?631:602;
  for(let [fr,cnt,kind] of (dir>0?[[0,6,0],[6,2,1]]:[[0,2,1],[2,6,0]])){
- const left=start+dw*fr,wd=dw*cnt-10,clr=kind?'#ffcf8a':'#c1d1e2';
- b+=box(left,startY,wd,4,clr)+txt(left+wd/2,startY+34,kind?'商务车厢':'普通车厢',25,clr,600,'middle');
+ const left=start+dw*fr,wd=dw*cnt-10,clr=kind?'#a86e1c':'#5b687a';
+ b+=box(left,startY,wd,3.5,kind?bizGold:'#9aa7b8',2)+txt(left+wd/2,startY+34,kind?'商务车厢':'普通车厢',24,clr,600,'middle');
  }
- b+=txt(43,m?703:693,'商务车厢 · 请留意核验及票价',m?23:26,'#ffd19b',600);
- if(!m)b+=txt(464,693,'Business Class · Extra fare',23,'#ffd19b',500);
- b+=txt(w-42,m?703:693,'模拟到站信息',m?22:23,'#b5c5d7',500,'end');
+ b+=txt(43,m?703:693,'商务车厢 · 请留意核验及票价',m?22:25,bizInk,600);
+ if(!m)b+=txt(448,693,'Business Class · Extra fare',22,'#8d6028',500);
+ b+=txt(w-42,m?703:693,'模拟到站信息',m?21:22,'#6b788a',500,'end');
  setBoard(w,720,b,s.cn+'站，'+(terminal?'列车终到':'往'+to.cn)+'，'+(left<=20?'列车到站中':Math.ceil(left/60)+'分钟后到站')+'，模拟车厢拥挤度',left<1?'arrived':left<=20?'near':String(Math.ceil(left/60)),Math.floor((elapsed+125)/240))
 }
 function door(side,open){
@@ -520,28 +634,38 @@ function door(side,open){
    b+=g(dx,0,1,layer('doorWing',leaf,'--offset:'+(-dx)+'px'))
  }
  b+='</g>';
- if(!opposite)b+=arrow(side?140:-26,52,39,white,side?0:180);
+ if(!opposite)b+='<g class="doorNudge" style="--nudge:'+(side?8:-8)+'px">'+arrow(side?140:-26,52,42,yellow,side?0:180)+'</g>';
  if(opposite)b+='<g stroke="#ffdb49" stroke-width="12" stroke-linecap="round"><path d="M23 20L91 87M91 20L23 87"/></g>';
  return b
 }
-function carMap(w,m,s){
+function carMap(w,m,s,arriving=false){
  let step=(w-90)/8,b='';
  let cars=Array.from({length:8},(_,i)=>dir>0?8-i:i+1);if(mirrored())cars.reverse();
  cars.forEach((n,i)=>{
- let cx=45+(i+.5)*step,here=n===4,isExit=n===3,trans=n===7,lift=n===5;
- const tile=box(cx-step/2+4,78,step-8,63,here?blue:'#d8e1f0',10);
- const num=txt(cx,123,n,39,here?white:ink,700,'middle');
+ let cx=45+(i+.5)*step,here=n===4,isBiz=n<=2,isExit=n===3,trans=n===7,lift=n===5;
+ const tx=cx-step/2+4,tw=step-8;
+ const tileBg=here?blue:isBiz?bizBg:'#dfe6f2';
+ const tile=box(tx,76,tw,62,tileBg,10);
+ const num=txt(cx,120,n,39,here?white:isBiz?bizInk:ink,700,'middle');
+ b+=tile;
+ if(isBiz){
+   b+='<rect x="'+tx+'" y="76" width="'+tw+'" height="62" rx="10" fill="none" stroke="'+bizGold+'" stroke-width="2"/>'+box(tx+10,76,tw-20,5,bizGold,2);
+ }
  if(here){
-   const inner=box(cx-step/2+10,84,step-20,51,white,5);
-   b+=tile+layer('invertSignal',layer('signalPlate',inner)+num,'--paper:#fff;--on:#103eb5;--off:#fff');
- }else b+=tile+num;
- if(here)b+=txt(cx,59,'本车厢',m?24:30,blue,700,'middle')+path('M'+(cx-12)+' 65h24l-12 14Z',blue);
- if(isExit)b+=box(cx-43,19,86,43,yellow,4)+txt(cx,51,'出口',27,ink,700,'middle')+txt(cx,185,s.ex,m?21:29,ink,700,'middle');
- if(trans)b+=txt(cx,55,s.lines.length?'换乘':'站厅',30,ink,700,'middle')+(s.lines.length?badges(cx,177,s.lines,m?22:37):symbol(cx-20,156,'esc',42,ink));
- if(lift)b+=symbol(cx-23,17,'lift',45,ink)+txt(cx,183,'电梯',26,ink,600,'middle');
- if(n===1||n===2)b+=txt(cx,53,'商务',m?23:27,'#7e4a13',700,'middle');
- if(n===1||n===8)b+=symbol(cx-20,154,'esc',42,ink);
+   b+='<g style="--on-bg:'+blue+';--on-border:'+blue+';--off-bg:#ffffff;--off-border:'+blue+';--on-fg:#ffffff;--off-fg:'+blue+'">'
+    +'<rect class="sigBox" x="'+tx+'" y="76" width="'+tw+'" height="62" rx="10" stroke-width="3.5" fill="'+blue+'"/>'
+    +txt(cx,120,n,39,white,700,'middle','class="sigTxt"')
+    +'</g>';
+ }else b+=num;
+ if(here)b+=txt(cx,57,'本车厢',m?24:29,blue,700,'middle')+path('M'+(cx-11)+' 63h22l-11 12Z',blue);
+ if(isExit)b+=box(cx-43,17,86,42,yellow,6)+txt(cx,48,'出口',26,ink,700,'middle')+txt(cx,180,s.ex,m?21:28,ink,700,'middle');
+ if(trans)b+=txt(cx,53,s.lines.length?'换乘':'站厅',29,ink,700,'middle')+(s.lines.length?badges(cx,173,s.lines,m?22:36):symbol(cx-20,152,'esc',40,ink));
+ if(lift)b+=symbol(cx-22,16,'lift',44,ink)+txt(cx,179,'电梯',25,ink,600,'middle');
+ if(isBiz)b+=box(cx-34,26,68,30,bizBg,6)+'<rect x="'+(cx-34)+'" y="26" width="68" height="30" rx="6" fill="none" stroke="'+bizGold+'" stroke-width="1.5"/>'+txt(cx,49,'商务',m?21:23,bizInk,700,'middle');
+ if(n===1||n===8)b+=symbol(cx-19,150,'esc',40,ink);
  });
+ const footNote=arriving?'即将到站 · 提前核对下车车厢与站台设施   Platform layout preview':'列车已到站 · 请注意站台间隙   Now at platform';
+ b+=txt(w/2,218,footNote,m?19:21,arriving?blue:gray,arriving?600:500,'middle');
  return b
 }
 function lcd(){
@@ -566,15 +690,22 @@ function lcd(){
  if(m)b+=txt(38,354,'换乘',34)+badges(237,342,s.lines,45);
  else b+=txt(823,156,'换乘',38)+txt(825,199,'Transfer',25,white,500)+badges(1037,158,s.lines,s.lines.length>2?47:61)
  }
- const dt=opposite?'#ffe08e':white;
- const doorPanel=m?box(477,113,2,231,'#ffffff60')+g(575,123,1.1,door(side,!opposite&&phase===2))
-                  :box(1196,107,2,99,'#ffffff65')+g(1257,111,.84,door(side,!opposite&&phase===2));
+ const dt=opposite?'#f5d27a':white;
+ const doorPanel=m?box(477,113,2,231,'#ffffff48')+g(575,123,1.1,door(side,!opposite&&phase===2))
+                  :box(1196,107,2,99,'#ffffff48')+g(1257,111,.84,door(side,!opposite&&phase===2));
  const doorLabel=m?txt(637,295,mode,42,dt,700,'middle')+txt(637,340,sideName+'侧 · '+den,27,dt,500,'middle')
-                  :txt(1400,152,mode,35,dt)+txt(1401,194,sideName+'侧 · '+den,21,dt,500);
- const plate=m?box(503,245,268,116,yellow,9):box(1381,102,181,111,yellow,8);
- b+=doorPanel+(phase===1?layer('invertSignal',layer('signalPlate',plate)+doorLabel,'--paper:#ffda27;--on:#101722;--off:'+dt):doorLabel);
+                  :txt(1400,152,mode,35,dt,700)+txt(1401,194,sideName+'侧 · '+den,21,dt,500);
+ const sigDoorLabel=m?txt(637,295,mode,42,ink,700,'middle','class="sigTxt"')+txt(637,340,sideName+'侧 · '+den,27,ink,600,'middle','class="sigTxt"')
+                     :txt(1400,152,mode,35,ink,700,'start','class="sigTxt"')+txt(1401,194,sideName+'侧 · '+den,21,ink,600,'start','class="sigTxt"');
+ const plate=m?'<g style="--on-bg:'+yellow+';--on-border:'+yellow+';--off-bg:#103582;--off-border:'+yellow+';--on-fg:'+ink+';--off-fg:'+yellow+'">'
+              +'<rect class="sigBox" x="503" y="245" width="268" height="116" rx="10" stroke-width="3" fill="'+yellow+'"/>'
+              +sigDoorLabel+'</g>'
+              :'<g style="--on-bg:'+yellow+';--on-border:'+yellow+';--off-bg:#103582;--off-border:'+yellow+';--on-fg:'+ink+';--off-fg:'+yellow+'">'
+              +'<rect class="sigBox" x="1381" y="102" width="181" height="111" rx="9" stroke-width="3" fill="'+yellow+'"/>'
+              +sigDoorLabel+'</g>';
+ b+=doorPanel+(phase===1?plate:doorLabel);
  let top=m?393:243;
- b+=g(0,top,1,phase===2?layer('platformLayout',g(0,15,1,carMap(w,m,s))):layer('routeLayer',route(w,idx,order,true,m)));
+ b+=g(0,top,1,phase>=1?layer('platformLayout',g(0,12,1,carMap(w,m,s,phase===1))):layer('routeLayer',lcdFull?fullRoute(w,idx,order,m):route(w,idx,order,true,m)));
  setBoard(w,top+245,b,status+s.cn+'，'+mode+'，'+(side?'右侧开门':'左侧开门')+(s.lines.length?'，换乘'+s.lines.join('、')+'号线':''))
 }
 let subpage='station',calendar=0;
@@ -625,12 +756,14 @@ all('[data-page]').forEach(el=>el.onclick=()=>guide(el.dataset.page));
 $('guideClose').onclick=()=>$('guide').close();
 $('guide').onclick=e=>{const r=$('guide').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('guide').close()};
 $('viewSide').onclick=()=>{opposite=!opposite;draw()};
+$('lcdMode').onclick=()=>{lcdFull=!lcdFull;lcdTick=0;draw()};
 
 function draw(){
  const order=seq(),s=stops[selected],idx=order.indexOf(s);
  $('main').className=tab+(scene?'':' flat');
  all('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.tab===tab));
  $('phases').hidden=tab!=='lcd';
+ $('lcdMode').hidden=phase!==0;$('lcdMode').setAttribute('aria-pressed',lcdFull);$('lcdMode').textContent=lcdFull?'全线中':'全线';
  $('viewSide').setAttribute('aria-pressed',opposite);
  $('viewSide').title=opposite?'查看开门侧屏幕':'查看非开门侧屏幕';
  all('[data-phase]').forEach(el=>{let active=phase===+el.dataset.phase;el.classList.toggle('on',active);el.setAttribute('aria-pressed',active)});
@@ -644,11 +777,11 @@ function draw(){
 }
 function closeList(){$('list').hidden=true;$('station').setAttribute('aria-expanded','false')}
 function stopDemo(){clearInterval(auto);auto=null}
-function go(i){stopDemo();closeList();selected=i;phase=0;epoch=Date.now();draw()}
+function go(i){stopDemo();closeList();selected=i;phase=0;lcdTick=0;epoch=Date.now();draw()}
 function move(d){let i=selected+d*dir;if(stops[i])go(i)}
-function changeTab(next){stopDemo();closeList();tab=next;phase=0;draw()}
+function changeTab(next){stopDemo();closeList();tab=next;phase=0;lcdFull=false;lcdTick=0;draw()}
 all('[data-tab]').forEach(el=>el.onclick=()=>changeTab(el.dataset.tab));
-all('[data-phase]').forEach(el=>el.onclick=()=>{stopDemo();phase=Number(el.dataset.phase);playCue++;draw()});
+all('[data-phase]').forEach(el=>el.onclick=()=>{stopDemo();phase=Number(el.dataset.phase);lcdTick=0;playCue++;draw()});
 $('auto').onclick=()=>{
  if(auto){
    stopDemo();$('auto').innerHTML=icon('play')+'演示';
@@ -658,12 +791,17 @@ $('auto').onclick=()=>{
  }
  playCue++;
  auto=setInterval(()=>{
- if(phase===2){
- if(!stops[selected+dir]){dir*=-1}
- selected+=dir;phase=0
- }else phase++;
+ if(phase===0&&!lcdFull){
+  lcdFull=true;
+ }else if(phase===2){
+  if(!stops[selected+dir]){dir*=-1}
+  selected+=dir;phase=0;lcdFull=false;
+ }else{
+  lcdFull=false;phase++;
+ }
+ lcdTick=0;
  draw()
- },4200);
+ },4000);
  draw()
 };
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1);
@@ -701,7 +839,7 @@ function syncMotion(){
  document.body.classList.toggle('still',!enabled);
  $('motion').disabled=systemMotion.matches;
  $('motion').setAttribute('aria-pressed',enabled);
- $('motionHint').textContent=systemMotion.matches?'已跟随系统减少动态效果':enabled?'每秒闪烁一次，突出当前关键信息':'关闭后直接显示最终状态';
+ $('motionHint').textContent=systemMotion.matches?'已跟随系统减少动态效果':enabled?'高对比柔化脉冲，醒目且不刺眼':'关闭后直接显示最终状态';
  if(lastView)$('sign').setAttribute('data-fx','')
 }
 $('motion').onclick=()=>{
@@ -713,7 +851,7 @@ if(systemMotion.addEventListener)systemMotion.addEventListener('change',syncMoti
 else if(systemMotion.addListener)systemMotion.addListener(syncMotion);
 syncMotion();
 window.addEventListener('resize',draw);
-setInterval(()=>{if(!document.hidden){if(tab==='arrivals')arrival();if(tab==='lcd'){const t=$('lcdClock');if(t&&t.textContent!==clock())t.textContent=clock()}}},1000);
+setInterval(()=>{if(!document.hidden){if(tab==='arrivals')arrival();if(tab==='lcd'){const t=$('lcdClock');if(t&&t.textContent!==clock())t.textContent=clock();if(phase===0&&!auto){lcdTick++;if(lcdTick>=5){lcdTick=0;lcdFull=!lcdFull;draw()}}}}},1000);
 draw();
 </script>
 </body></html>

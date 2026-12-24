@@ -21,9 +21,15 @@ function api(runs,artifact={name:'dashboard-public',expired:false}){return {rest
  try{
   const source=path.join(temp,'source'),snapshot=path.join(temp,'snapshot'),target=path.join(temp,'site'),meta={kind:'dashboard',schemaVersion:2,source:SHA('b'),runId:'2'};
   for(const file of DASHBOARD){fs.mkdirSync(path.dirname(path.join(source,file)),{recursive:true});fs.writeFileSync(path.join(source,file),file==='data/dashboard.json'?JSON.stringify({generated_at:'2026-11-10T00:00:00Z',markets:[],news:[{id:'n1',title:'T',kind:'headline',reader_text:'long body'}],events:[],calendar:[],sources:[]}):file);}
+  // Exercise the real self-contained metro page through both publication stages.
+  const metro=fs.readFileSync('metro/index.html');
+  const scriptTags=[...metro.toString('utf8').matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+  assert(scriptTags.length>0,'Metro page must include its interactive script');
+  for(const [,code] of scriptTags)new vm.Script(code,{filename:'metro/index.html'});
+  fs.writeFileSync(path.join(source,'metro/index.html'),metro);
   stageDashboard(source,snapshot,meta);assemble(snapshot,target,{dashboard:{sha:SHA('b'),runId:'2'}});
   assert.equal(fs.readFileSync(path.join(target,'rail/index.html'),'utf8'),'rail/index.html');
-  assert.equal(fs.readFileSync(path.join(target,'metro/index.html'),'utf8'),'metro/index.html');
+  assert.deepEqual(fs.readFileSync(path.join(target,'metro/index.html')),metro);
   const assembledCore=JSON.parse(fs.readFileSync(path.join(target,'data/dashboard-core.json'),'utf8'));
   assert.equal(assembledCore.core_only,true);assert(!('reader_text' in assembledCore.news[0]));
   for(const aiRel of ['llms.txt','llms-full.txt','openapi.json','api/v1/index.json','api/v1/brief.json','api/v1/pulse.json','api/v1/turnover.json','api/v1/markets.json','api/v1/news.json','api/v1/events.json','api/v1/calendar.json']){
